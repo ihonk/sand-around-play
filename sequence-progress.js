@@ -11,6 +11,13 @@
   if(state.completed.length===10&&!state.completedAt)state.completedAt=now;
   return record;
  }
+ function migrate(value,pack,now){
+  if(value.packId!==pack.id||!pack.compatibleProgressRevisions?.includes(value.revision))throw Error('Unsupported progress migration');
+  const previous=value.revision,copy=JSON.parse(JSON.stringify(value));
+  restore(copy,{...pack,revision:previous},now);
+  copy.revision=pack.revision;copy.migrations=[...(copy.migrations||[]),{from:previous,to:pack.revision,at:now,reason:'input-and-partial-row-fix; same ordered levels'}];
+  return copy;
+ }
  function restore(value,pack,now){
   if(value.format!=='sand-sequence-progress-v1'||value.packId!==pack.id||value.revision!==pack.revision||!Array.isArray(value.records)||!Array.isArray(value.completed)||!canOpen(value,value.currentIndex))throw Error('Progress does not match this journey');
   const ids=pack.stages.map(s=>s.id);
@@ -25,9 +32,9 @@
   return state.draft;
  }
  function checkpoint(state,seconds){if(state.draft)state.draft.activeSeconds=Math.round(seconds*10)/10;}
- function exportData(state,pack,now){return {format:'sand-sequence-results-v1',pack:pack.id,packRevision:pack.revision,sessionId:state.sessionId,startedAt:state.startedAt,exportedAt:now,currentStage:state.currentIndex+1,completedStages:state.completed.slice(),records:state.records.slice(),inProgress:state.draft,feedback:{...state.feedback},stageResults:pack.stages.map(s=>{
+ function exportData(state,pack,now){return {format:'sand-sequence-results-v1',pack:pack.id,packRevision:pack.revision,sessionId:state.sessionId,startedAt:state.startedAt,exportedAt:now,currentStage:state.currentIndex+1,completedStages:state.completed.slice(),records:state.records.slice(),inProgress:state.draft,migrations:state.migrations||[],feedback:{...state.feedback},stageResults:pack.stages.map(s=>{
   const records=state.records.filter(r=>r.stageId===s.id),win=records.find(r=>r.result==='won');
   return {stageId:s.id,levelId:s.level.id,sourceSlot:s.sourceSlot,firstResult:records[0]?.result??null,attemptsToFirstWin:win?.attemptIndex??null,finishedAttempts:records.length};
  }),method:'Foreground wall time, polled terminal status; local stage progress only, unfinished board restarts after leaving; no performance or human-input replay claim'};}
- return {create,canOpen,restore,start,checkpoint,finish,exportData};
+ return {create,canOpen,restore,migrate,start,checkpoint,finish,exportData};
 });
