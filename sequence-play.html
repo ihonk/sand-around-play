@@ -13,7 +13,7 @@
 <label for="stages">关卡旅程</label><select id="stages" disabled></select>
 <p class="small">进度和记录只保存在本机浏览器。离开后，未完成的当前关从头开始；已通关的关卡会保留。</p><p class="small" id="storageNotice" role="status"></p>
 <details><summary>记下这趟旅程的感受（可选）</summary><label for="pace">整体节奏</label><select id="pace" disabled><option value="">尚未填写</option><option value="comfortable">节奏合适</option><option value="repetitive">有些重复</option><option value="intense">有些紧张</option><option value="flat">有些平淡</option></select><label for="notes">哪一段让你印象深刻？</label><textarea id="notes" maxlength="1200" disabled></textarea></details>
-<button id="download" disabled>导出这次旅程的记录</button><p id="records"></p><p class="small"><a href="calibration-review.html?pack=multicolor4">单独试玩山纹与潮汐四关</a></p>
+<button id="download" disabled>导出这次旅程的记录</button><p id="records"></p><p class="small"><a href="sequence-play.html?pack=diverse">五幅新景 · 连续试玩</a> · <a href="sequence-play.html">原10关旅程</a></p><p class="small"><a href="calibration-review.html?pack=multicolor4">单独试玩山纹与潮汐四关</a></p>
 </section></main>
 <script src="sequence-progress.js?v=touch-row-v15"></script>
 <script>
@@ -29,18 +29,18 @@ function save(){
 }
 function refresh(){
  const stage=pack.stages[state.currentIndex],done=state.completed.includes(stage.id);
- $('count').textContent=`第 ${stage.number} / 10 关 · 已完成 ${state.completed.length} 关`;$('progress').value=state.completed.length;
+ $('count').textContent=`第 ${stage.number} / ${pack.stages.length} 关 · 已完成 ${state.completed.length} 关`;$('progress').value=state.completed.length;
  $('chapter').textContent=stage.chapter;$('stageTitle').textContent=stage.title;$('instruction').textContent=stage.instruction;
  $('stages').value=stage.id;for(const option of $('stages').options){const s=pack.stages.find(s=>s.id===option.value);option.disabled=!P.canOpen(state,s.number-1);option.textContent=`${String(s.number).padStart(2,'0')} · ${s.title}${state.completed.includes(s.id)?' ✓':''}`;}
  $('stages').disabled=loading;$('retry').disabled=loading;$('download').disabled=false;
- $('next').disabled=loading||!done||stage.number===10;$('next').textContent=stage.number===10&&done?'已完成全部 10 关':'下一关';
+ $('next').disabled=loading||!done||stage.number===pack.stages.length;$('next').textContent=stage.number===pack.stages.length&&done?`已完成全部 ${pack.stages.length} 关`:'下一关';
  $('records').textContent=`已保存 ${state.records.length} 次尝试记录${state.draft?'，本次进行中':''}。`;
 }
 function updateAttemptInfo(){if(state?.draft)$('attemptInfo').textContent=`本关第 ${state.draft.attemptIndex} 次尝试 · 前台 ${Math.floor(activeSeconds)} 秒`;}
 function finish(result,reason){
  const record=P.finish(state,result,now(),activeSeconds,reason);if(!record)return;
  $('status').dataset.kind=result;
- $('status').textContent=result==='won'?(state.completed.length===10?'十幅图案，全部归位。旅程完成！可以导出记录，或回到喜欢的关卡。':'这一关已完成，准备好就继续下一幅图案。'):result==='failed'?'传送带没有可回收的出口了，换个排沙顺序再试试。':'本次尝试已结束。';
+ $('status').textContent=result==='won'?(state.completed.length===pack.stages.length?'所有图案，全部归位。旅程完成！可以导出记录，或回到喜欢的关卡。':'这一关已完成，准备好就继续下一幅图案。'):result==='failed'?'传送带没有可回收的出口了，换个排沙顺序再试试。':'本次尝试已结束。';
  $('attemptInfo').textContent=`第 ${record.attemptIndex} 次尝试 · 前台 ${record.activeSeconds} 秒`;
  save();refresh();
 }
@@ -75,15 +75,16 @@ function frame(time){
 document.addEventListener('visibilitychange',()=>{previous=0;if(document.hidden&&engine){for(const j of engine.snapshot().jars)engine.hold(j.id,false);poll();save();}});
 addEventListener('pagehide',()=>{poll();save();});
 $('retry').addEventListener('click',()=>loadStage(state.currentIndex,'retry'));
-$('next').addEventListener('click',()=>{if(state.completed.includes(pack.stages[state.currentIndex].id)&&state.currentIndex<9)loadStage(state.currentIndex+1,'next-stage');});
+$('next').addEventListener('click',()=>{if(state.completed.includes(pack.stages[state.currentIndex].id)&&state.currentIndex<pack.stages.length-1)loadStage(state.currentIndex+1,'next-stage');});
 $('stages').addEventListener('change',()=>loadStage(pack.stages.findIndex(s=>s.id===$('stages').value),'stage-selected'));
 for(const id of ['pace','notes'])$(id).addEventListener('input',()=>{state.feedback={pace:$('pace').value,notes:$('notes').value};save();});
 $('download').addEventListener('click',()=>{
- poll();save();const value=P.exportData(state,pack,now()),url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='sand-sequence-10-results.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ poll();save();const value=P.exportData(state,pack,now()),url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download=new URLSearchParams(location.search).get('pack')==='diverse'?'sand-sequence-5-results.json':'sand-sequence-10-results.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 async function init(){
- const response=await fetch('sequence-10-samples.json?v=touch-row-v15');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
- if(pack.format!=='sand-sequence-pack-v1'||pack.stages.length!==10)throw Error('Invalid pack');
+ const response=await fetch(new URLSearchParams(location.search).get('pack')==='diverse'?'sequence-5-samples.json?v=diverse-v1':'sequence-10-samples.json?v=touch-row-v15');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
+ if(pack.format!=='sand-sequence-pack-v1'||pack.stages.length!==(new URLSearchParams(location.search).get('pack')==='diverse'?5:10))throw Error('Invalid pack');
+ $('progress').max=pack.stages.length;$('progress').setAttribute('aria-label','已完成关卡');document.querySelector('h1').textContent=pack.title;
  key='sand-sequence:'+pack.id+':'+pack.revision;state=P.create(pack,now(),uid());let resumed=false;
  try{const raw=localStorage.getItem(key);if(raw){state=P.restore(JSON.parse(raw),pack,now());resumed=true;}
   else for(const revision of pack.compatibleProgressRevisions||[]){
