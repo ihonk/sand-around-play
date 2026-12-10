@@ -62,7 +62,6 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 
 .levels{width:94%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;padding:3px}
 .levels button{font-size:10px;padding:7px 3px}
-#collisionControl{position:absolute;top:15.4%;left:50%;transform:translateX(-50%);padding:4px 12px;font-size:10px;white-space:nowrap;border-radius:12px;background:#41378655;border:1px solid #d9d1ff55}
 #stressStatus{display:none;position:absolute;top:74.6%;left:7%;font-size:9px;color:#ede4ff;pointer-events:none}
 #stage.stress #stressStatus{display:block}
 #stage.stress #hint{top:83.2%}
@@ -71,7 +70,6 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 #stage.stress.measuring #perfLive{top:83%;font-size:10px;line-height:1.5}
 .jarHit:disabled{cursor:default}
 
-#collisionControl{top:15.1%;padding:3px 11px}
 #stage.stress #stressStatus{top:73.8%;left:50%;transform:translateX(-50%);white-space:nowrap}
 #stage.stress #perfButton{top:auto;bottom:8%;left:7%;right:auto;width:40%;height:40px;border-radius:22px;font-size:12px}
 #stage.stress .controls{justify-content:flex-end;padding-right:7%}
@@ -96,7 +94,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 #generationStatus{font-size:13px;line-height:1.7;min-height:44px;margin-top:16px}#generationSummary{font-size:14px;line-height:1.8;color:#fff3bd;white-space:pre-line}
 #generationArtwork{position:static;inset:auto;display:block;width:100%;height:190px;object-fit:contain;image-rendering:pixelated;background:#211b52;border-radius:12px;margin-top:12px}#generationArtworkLabel{font-size:12px;text-align:center;color:#eee0ff;margin-top:5px}
 #generationPanel small{font-size:12px;line-height:1.7;display:block;color:#e6e0ff;margin-top:12px}
-.levels{grid-template-columns:repeat(3,minmax(0,1fr));top:9.1%;width:94%}.levels button{line-height:12px;padding:3px 2px}#collisionControl{top:5.3%;left:53.5%;font-size:10px;padding:4px 8px}
+.levels{grid-template-columns:repeat(3,minmax(0,1fr));top:9.1%;width:94%}.levels button{line-height:12px;padding:3px 2px}
 .jarLock{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;background:#342b62ed;border:2px solid var(--key-color);border-radius:14px;padding:12px 3px;color:white;text-align:center;box-shadow:0 6px 22px #17103388;pointer-events:none}
 .jarLock[hidden]{display:none}.lockIcon{font-size:25px}.lockSwatch{width:24px;height:24px;border-radius:50%;background:var(--key-color);border:2px solid white}.jarLock strong{font-size:11px}.jarLock small{font-size:9px;line-height:1.5}
 </style>
@@ -106,7 +104,6 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
  <canvas id="canvas" aria-hidden="true"></canvas>
  <div class="topbar"><span class="wordmark">Sand Around</span><span class="edition">沙 流 实 验</span></div>
  <nav class="levels" aria-label="选择图案"><button data-level="0" aria-pressed="true">爱心 · 三罐</button><button data-level="1" aria-pressed="false">花朵 · 三罐</button><button data-level="2" aria-pressed="false">圆环 · 四罐</button><button data-level="3" aria-pressed="false">上限 · 17罐</button><button data-level="5" aria-pressed="false">色锁 · 四罐</button><button id="generationOpen">生成关卡</button></nav>
- <button id="collisionControl" aria-pressed="true">沙粒互相推挤：开</button>
  <div id="stressStatus">15000 粒循环 · 14 + 3 罐</div>
  <div id="capacity" role="meter" aria-label="传送带占用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="meter"><div id="meterFill"></div><div class="ticks"></div><span id="percentage">0%</span></div></div>
  <div id="jarTargets"></div>
@@ -330,12 +327,207 @@ THE SOFTWARE.
  return Object.freeze({version:VERSION,themes:THEMES,presets:PRESETS,generate,inspect,grade,lockBudget,inspectLocks,planLocks,createLockDemo,classify,createRandom});
 });
 </script>
+<script id="replay-input">
+/* Production-engine input replay. Never restores an incomplete snapshot. */
+(function(root,factory){'use strict';const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.SandReplayInput=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const VERSION='single-pointer-prefix-v2';
+ function validate(run,jarCount){
+  if(!Number.isInteger(jarCount)||jarCount<1||jarCount>14)throw new TypeError('Invalid jar count');
+  if(!run||run.particleCollisions!==false||!Number.isInteger(run.steps)||run.steps<1||run.steps>18000||!Array.isArray(run.actions)||!run.actions.length)throw new TypeError('Invalid replay run');
+  if(Object.keys(run.actions).length!==run.actions.length)throw new TypeError('Replay actions must be a dense array');
+  let previous=-1;const actions=Array.from(run.actions,a=>{
+   if(!a||!Number.isInteger(a.step)||a.step<=previous||a.step<0||a.step>=run.steps)throw new TypeError('Actions must have unique increasing steps within run');
+   if(!Number.isInteger(a.mask)||a.mask<0||a.mask>=2**jarCount||(a.mask&&(a.mask&(a.mask-1))))throw new TypeError('Action must hold at most one valid jar');
+   previous=a.step;return Object.freeze({step:a.step,jar:a.mask===0?null:Math.log2(a.mask)});
+  });
+  if(actions[0].step!==0)throw new TypeError('Replay must explicitly specify input at step zero');
+  return Object.freeze({version:VERSION,particleCollisions:run.particleCollisions,steps:run.steps,actions:Object.freeze(actions)});
+ }
+ function createSession(demo,level,run){
+  // Validate all input before touching the live engine. Replay uses a detached copy.
+  const input=validate(run,level.jars.length),spec=JSON.parse(JSON.stringify(level));
+  demo.setCollisions(input.particleCollisions);demo.loadGenerated(spec);demo.setAuto(false);demo.pause(false);
+  let state=demo.snapshot(),tick=0,cursor=0,held=null;
+  const initial=state;
+  if(state.level!==4||state.fixedHz!==60||state.particleCollisions!==input.particleCollisions||state.steps!==0||state.elapsed!==0||state.auto||state.capacityUses!==0||state.capacity!==spec.capacity)throw new Error('Replay execution profile mismatch');
+  function check(s,before){
+   const counts=Array.from({length:s.colors.length},(_,i)=>i<spec.jars.length?spec.cols*spec.rows:0);
+   if(!s.conserved||!s.finite||s.outsideTrack||s.colors.some((n,i)=>n!==counts[i])||s.capacityUses||s.capacity!==spec.capacity||s.auto||s.paused||s.particleCollisions!==input.particleCollisions||s.fixedHz!==60||s.steps!==tick)throw new Error('Replay invariant failed at step '+tick);
+   for(const j of s.jars){
+    if(j.locked&&(j.remaining!==initial.jars[j.id].remaining||j.received||j.inbound||j.reserved||j.done))throw new Error('Locked jar changed at step '+tick);
+    if(before?.jars[j.id].locked&&!j.locked&&!s.jars.some(key=>key.done&&key.target===before.jars[j.id].lockColor))throw new Error('Unlock without completed key at step '+tick);
+   }
+  }
+  check(state);
+  function advanceTo(endStep){
+   if(!Number.isInteger(endStep)||endStep<tick||endStep>input.steps)throw new RangeError('Prefix end must be between current step and run end');
+   while(tick<endStep&&state.status==='playing'){
+    if(input.actions[cursor]?.step===tick){
+     const next=input.actions[cursor++].jar;
+     // Release before switching: no intermediate two-finger state.
+     if(held!==null)demo.hold(held,false);
+     if(next!==null){
+      if(state.jars[next].locked||state.jars[next].done||state.jars[next].boosting)throw new Error('Unavailable replay target at step '+tick);
+      demo.hold(next,true);
+     }
+     held=next;
+    }
+    const before=state;state=demo.advance(1/60,false);tick++;check(state,before);
+   }
+   return {version:VERSION,requestedSteps:endStep,steps:tick,actionsConsumed:cursor,heldJar:held,
+    outcome:state.status==='playing'?(tick===input.steps?'budget-ended':'prefix'):state.status,state};
+  }
+  return Object.freeze({advanceTo});
+ }
+ function replayPrefix(demo,level,run,endStep=run.steps){return createSession(demo,level,run).advanceTo(endStep);}
+ return {version:VERSION,validate,createSession,replayPrefix};
+});
+</script>
+<script id="evidence-core">
+/* Shared evidence rules for Node and offline single-file browsers. */
+(function(root,factory){'use strict';if(typeof module==='object'&&module.exports)module.exports=factory(require('./level-generator.js'),v=>require('node:crypto').createHash('sha256').update(v).digest('hex'));else root.SandEvidenceCore=factory(root.SandLevelGenerator);})(typeof globalThis!=='undefined'?globalThis:this,function(generator,nativeSha){
+'use strict';
+function portableSha256(text){
+ const bytes=new TextEncoder().encode(text),size=Math.ceil((bytes.length+9)/64)*64,data=new Uint8Array(size);data.set(bytes);data[bytes.length]=128;
+ const view=new DataView(data.buffer),bits=bytes.length*8;view.setUint32(size-8,Math.floor(bits/4294967296));view.setUint32(size-4,bits>>>0);
+ const k=[],h=[];for(let n=2;k.length<64;n++){let prime=true;for(let d=2;d*d<=n;d++)if(n%d===0){prime=false;break;}if(prime){if(h.length<8)h.push((Math.sqrt(n)%1*4294967296)>>>0);k.push((Math.pow(n,1/3)%1*4294967296)>>>0);}}
+ const rotr=(x,n)=>(x>>>n)|(x<<(32-n)),w=new Uint32Array(64);
+ for(let off=0;off<size;off+=64){for(let i=0;i<16;i++)w[i]=view.getUint32(off+i*4);for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2];w[i]=(w[i-16]+(rotr(x,7)^rotr(x,18)^(x>>>3))+w[i-7]+(rotr(y,17)^rotr(y,19)^(y>>>10)))>>>0;}
+ let [a,b,c,d,e,f,g,hh]=h;for(let i=0;i<64;i++){const t1=(hh+(rotr(e,6)^rotr(e,11)^rotr(e,25))+((e&f)^(~e&g))+k[i]+w[i])>>>0,t2=((rotr(a,2)^rotr(a,13)^rotr(a,22))+((a&b)^(a&c)^(b&c)))>>>0;hh=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}
+ [a,b,c,d,e,f,g,hh].forEach((v,i)=>h[i]=(h[i]+v)>>>0);
+ }return h.map(x=>x.toString(16).padStart(8,'0')).join('');
+}
+const FORMAT='sand-evidence-fingerprints-v2';
+function canonical(value){
+ if(value===null||typeof value==='boolean'||typeof value==='string')return JSON.stringify(value);
+ if(typeof value==='number'&&Number.isFinite(value))return JSON.stringify(value);
+ if(Array.isArray(value)){
+  if(Object.keys(value).length!==value.length)throw new TypeError('Sparse or decorated array');
+  return '['+Array.from(value,canonical).join(',')+']';
+ }
+ if(value&&Object.getPrototypeOf(value)===Object.prototype)return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
+ throw new TypeError('Expected plain finite JSON data');
+}
+const sha256=nativeSha||portableSha256;
+const digest=(kind,value)=>sha256(canonical({format:FORMAT,kind,value}));
+function levelContent(level){
+ const check=generator.inspect(level);if(!check.valid)throw new TypeError(check.errors.join('; '));
+ // Fail closed when new fields arrive: extend the effective-content schema first.
+ const known=new Set(['schemaVersion','id','seed','tier','theme','themeLabel','palette','attempt','cols','rows','jars','capacity','generatorVersion','construction','verification','locks','lockPlan']);
+ for(const key of Object.keys(level))if(!known.has(key))throw new TypeError('Unmapped level field: '+key);
+ return {schemaVersion:1,cols:level.cols,rows:level.rows,jars:level.jars,
+  palette:level.palette?level.palette.map(c=>c.toLowerCase()):null,
+  capacity:level.capacity,locks:(level.locks||[]).map(({jar,color,...extra})=>{
+   if(Object.keys(extra).length)throw new TypeError('Unmapped lock field');return {jar,color};
+  }).sort((a,b)=>a.jar-b.jar)};
+}
+function rulesContent(html,particleCollisions){
+ if(typeof html!=='string'||particleCollisions!==false)throw new TypeError('HTML and explicit collision mode required');
+ const scripts={};
+ for(const id of ['three-bundled','level-generator','sand-app',...['replay-input','evidence-core','player-observation'].filter(id=>html.includes('<script id="'+id+'">'))]){
+  const matches=[...html.matchAll(new RegExp('<script id="'+id+'">([\\s\\S]*?)<\\/script>','g'))];
+  if(matches.length!==1)throw new TypeError('Expected exactly one script: '+id);
+  scripts[id]=sha256(matches[0][1]);
+ }
+ return {sourceBinding:'whole-inline-scripts-v1',scripts,particleCollisions,
+  executionProfile:'generated-level-4-reset-v1',fixedHz:60,initialRng:15254+4*4723,
+  input:'single-pointer-hold-release-wait-v1',boosters:false};
+}
+function bind(level,html){
+ return {format:FORMAT,levelFingerprint:digest('level',levelContent(level)),
+  rulesFingerprints:[false].map(particleCollisions=>({particleCollisions,fingerprint:digest('rules',rulesContent(html,particleCollisions))})),
+  artifactFingerprint:sha256(html)};
+}
+function compare(record,level,html){
+ const current=bind(level,html),reasons=[];
+ if(!record||record.format!==FORMAT)reasons.push('missing-or-unsupported-format');
+ for(const key of ['levelFingerprint','rulesFingerprints','artifactFingerprint']){
+  let same=false;
+  try{same=!!record&&Object.hasOwn(record,key)&&canonical(record[key])===canonical(current[key]);}catch{/* Malformed stored data cannot match current evidence. */}
+  if(!same)reasons.push(key+'-mismatch');
+ }
+ return {status:reasons.length?'stale':'matched',reasons,current};
+}
+
+function extractRuntimeSources(html){
+ const scripts={};for(const match of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/script>/g)){if(Object.hasOwn(scripts,match[1]))throw new Error('Duplicate script');scripts[match[1]]=match[2];}
+ return {scripts,styles:[...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m=>m[1])};
+}
+function bindRuntime(level,sources){
+ for(const id of ['three-bundled','level-generator','sand-app','replay-input','evidence-core'])if(typeof sources.scripts[id]!=='string')throw new Error('Missing runtime source '+id);
+ const scripts=Object.fromEntries(Object.entries(sources.scripts).map(([id,source])=>[id,sha256(source)]));
+ return {format:'sand-runtime-binding-v2',levelFingerprint:digest('level',levelContent(level)),rulesFingerprint:digest('runtime-rules',{scripts,fixedHz:60,initialRng:34146,executionProfile:'generated-level-4-reset-v1',input:'single-pointer-prefix-v2',boosters:false,modes:[false]}),runtimeArtifactFingerprint:digest('runtime-scripts-styles',{scripts,styles:sources.styles})};
+}
+function validateRuns(level,runs){
+ if(!Array.isArray(runs)||runs.length!==1)throw new Error('Exactly one collision-off input required');
+ for(let i=0;i<1;i++){const r=runs[i];if(r.particleCollisions!==false||!Number.isInteger(r.steps)||r.steps<1||r.steps>18000||!Array.isArray(r.actions)||!r.actions.length)throw new Error('Invalid mode run');
+ let previous=-1;for(const a of r.actions){if(!a||!Number.isInteger(a.step)||a.step<=previous||a.step<0||a.step>=r.steps||!Number.isInteger(a.mask)||a.mask<0||a.mask>=2**level.jars.length||(a.mask&&(a.mask&(a.mask-1))))throw new Error('Invalid single-pointer input');previous=a.step;}if(r.actions[0].step!==0)throw new Error('Missing initial input');}
+}
+function validateReplays(level,runs,replays){
+ validateRuns(level,runs);if(!Array.isArray(replays)||replays.length!==1)throw new Error('Independent replays required');
+ for(let i=0;i<1;i++){const r=replays[i],s=r.state;if(r.outcome!=='won'||r.steps!==runs[i].steps||r.actionsConsumed!==runs[i].actions.length||!s||s.steps!==runs[i].steps||s.particleCollisions!==false||s.status!=='won'||s.conserved!==true||s.finite!==true||s.outsideTrack!==0||s.transit!==0||s.capacityUses!==0||s.capacity!==level.capacity||s.fixedHz!==60||s.auto!==false||s.paused!==false||s.jars.length!==level.jars.length||!s.jars.every(j=>j.done&&!j.locked))throw new Error('Replay did not finish correctly');}
+}
+function makeCertificate(level,candidate,replays,sources){
+ validateReplays(level,candidate.runs,replays);
+ const payload={...candidate,format:'sand-browser-replay-evidence-v2',status:'replay-verified',binding:bindRuntime(level,sources),replays,scope:'one fresh collision-off production replay instance; runtime scripts/styles binding; API fixed-step inputs; no phone or publishing claim'};
+ return {...payload,evidenceFingerprint:digest('browser-evidence',payload)};
+}
+function inspectCertificate(record,level,sources){
+ try{if(record?.format!=='sand-browser-replay-evidence-v2'||record.status!=='replay-verified')throw new Error('New evidence format required');
+ const {evidenceFingerprint,...payload}=record;if(evidenceFingerprint!==digest('browser-evidence',payload))throw new Error('Evidence integrity mismatch');
+ if(canonical(record.binding)!==canonical(bindRuntime(level,sources)))return{status:'stale',reason:'Content or runtime sources changed'};
+ validateReplays(level,record.runs,record.replays);return{status:'matched'};
+ }catch(e){return{status:'invalid',reason:e.message};}
+}
+return {FORMAT,canonical,sha256,portableSha256,digest,levelContent,rulesContent,bind,compare,extractRuntimeSources,bindRuntime,validateRuns,validateReplays,makeCertificate,inspectCertificate};
+});
+</script>
+<script id="player-observation">
+/* Semantic perception only. Raw visual samples stay inside the trusted host. */
+(function(root,factory){'use strict';const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.SandPlayerObservation=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const VERSION='player-visible-v1',REGIONS=8,SPATIAL_BINS=12;
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ const quantize=(v,step)=>Math.round(clamp(v)*100/step)*step;
+ function freeze(value){if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;}
+ function colors(samples){
+  const counts=new Map();for(const p of samples)counts.set(p.color,(counts.get(p.color)||0)+1);
+  return [...counts].sort((a,b)=>a[0]-b[0]).map(([color,n])=>({color,percent:quantize(n/samples.length,10)})).filter(c=>c.percent>0);
+ }
+ function project(visual){
+  const jars=visual.jars.map((j,id)=>{
+   const bands=Array.from({length:REGIONS},()=>[]);
+   for(const p of j.sand)bands[Math.min(REGIONS-1,Math.floor(clamp(p.y)*REGIONS))].push(p);
+   const highest=j.sand.reduce((y,p)=>Math.max(y,p.y),-Infinity);
+   const top=j.sand.filter(p=>p.y>=highest-j.rowHeight*.5),topCounts=new Map();
+   for(const p of top)topCounts.set(p.color,(topCounts.get(p.color)||0)+1);
+   const maximum=Math.max(0,...topCounts.values());
+   return {id,fillPercent:quantize(j.sand.length/j.fullArea,5),topColors:[...topCounts].filter(([,n])=>n===maximum).map(([c])=>c).sort((a,b)=>a-b),
+    regions:bands.map((sand,index)=>({index,occupancyPercent:quantize(sand.length/(j.fullArea/REGIONS),5),colors:colors(sand)})),
+    locked:j.locked,lockColor:j.locked?j.lockColor:null,done:j.done};
+  });
+  const groups=new Map();for(const p of visual.movingSand){
+   if(p.x<0||p.x>1||p.y<0||p.y>1)continue;
+   const x=Math.min(SPATIAL_BINS-1,Math.floor(p.x*SPATIAL_BINS)),y=Math.min(SPATIAL_BINS-1,Math.floor(p.y*SPATIAL_BINS)),key=y*SPATIAL_BINS+x;
+   if(!groups.has(key))groups.set(key,{x,y,sand:[]});groups.get(key).sand.push(p);
+  }
+  return freeze({version:VERSION,status:visual.status,capacityPercent:visual.capacityPercent,jars,
+   movingSand:[...groups].sort((a,b)=>a[0]-b[0]).map(([,g])=>({x:g.x,y:g.y,colors:colors(g.sand)}))});
+ }
+ // Give either policy this exact capability, never the visual reader or engine.
+ function createObserver(readVisual){return Object.freeze({observe:()=>project(readVisual())});}
+ return Object.freeze({version:VERSION,project,createObserver});
+});
+</script>
 <script id="sand-app">
 /* Sand Around visual prototype. Patterns and receive rules below are demo rules,
    not decoded original levels. Source APK, video, and legacy demo remain untouched. */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
+const RUNTIME_SOURCES={scripts:Object.fromEntries(Array.from(document.querySelectorAll('script[id]'),el=>[el.id,el.textContent])),styles:Array.from(document.querySelectorAll('style'),el=>el.textContent)};
+const RUNTIME_FINGERPRINT=SandEvidenceCore.digest('runtime-sources',RUNTIME_SOURCES);
 const stage=$('stage'), canvas=$('canvas');
 function showError(message){$('error').style.display='block';$('error').textContent=message;}
 if(!window.THREE){showError('图形组件未能载入，请重新打开页面。');return;}
@@ -346,8 +538,9 @@ renderer.setClearColor(0x000000,0);
 const scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(-4.5,4.5,8,-8,.1,30);
 camera.position.set(0,0,12);camera.lookAt(0,0,0);
 const TAU=Math.PI*2, COLS=24, ROWS=96, MAX=18000, FIXED=1/60;
-const APP_BUILD="2026-12-09-color-lock-v10", MAX_CATCHUP_STEPS=2, SIM_BUDGET_MS=6, MAX_BACKLOG=.25;
-let droppedSimSeconds=0,particleCollisions=new URLSearchParams(location.search).get("collisions")!=="off";
+const APP_BUILD="2026-12-09-no-push-v12", MAX_CATCHUP_STEPS=2, SIM_BUDGET_MS=6, MAX_BACKLOG=.25;
+const particleCollisions=false;
+let droppedSimSeconds=0;
 const STRESS_LEVEL=3,STRESS_GRAINS=15000,MAX_JARS=17,COLLECT_RESUME_DELAY=.25,COLLECT_JUMP_DURATION=.20;
 const isStress=()=>level===STRESS_LEVEL;
 const isGenerated=()=>level===4||level===5;
@@ -356,7 +549,7 @@ const COLOR_NAMES=['奶油白','珊瑚橙','暮紫','浅紫'];
 let unlockEvents=[];
 const certifierMode=new URLSearchParams(location.search).has("certifier");
 let generatedLevel=null,generatedCertificate=null,playbackIndex=0,playbackMask=0;
-let generationBusy=false,generationRequest=0,generationFrame=null,generationTimer=null,generationListener=null;
+let generationBusy=false,generationRequest=0,generationFrame=null,generationTimer=null,generationListener=null,generationAbort=null;
 const BASE=-2.48, TOP=3.46, H=TOP-BASE, PY=H/ROWS;
 const TRACK={hw:3.64,hh:3.64,r:.60,cy:.48,half:.285};
 const PALETTE=[new THREE.Color('#fffddd'),new THREE.Color('#00e9cc'),new THREE.Color('#008bdc'),new THREE.Color('#52ee10'),new THREE.Color('#df152a'),new THREE.Color('#922d26'),...['#f2bd22','#f77442','#e05cbb','#b279f4','#33b3fa','#9fe346','#43c28d','#f19ac1'].map(c=>new THREE.Color(c))];
@@ -457,15 +650,14 @@ function balancePattern(colors,jarCount){
 }
 function updateModeUi(){
  $("generationOpen").textContent=isGenerated()&&generatedCertificate?generatedCertificate.difficulty.label+" · 生成":"生成关卡";
- if(isGenerated()&&generatedCertificate)$("subHint").textContent=`种子 ${generatedLevel.seed} · ${generatedCertificate.difficulty.label} · 两模式回放通过`;
- $('collisionControl').setAttribute('aria-pressed',String(particleCollisions));$('collisionControl').textContent='推挤：'+(particleCollisions?'开':'关');$('collisionControl').setAttribute('aria-label','沙粒互相推挤：'+(particleCollisions?'开':'关'));
+ if(isGenerated()&&generatedCertificate)$("subHint").textContent=`种子 ${generatedLevel.seed} · ${generatedCertificate.difficulty.label} · 独立回放通过`;
  if(isLockDemo())updateLockHint();
- if(isStress())$('hintText').textContent='合成满载压力场景 · 切换推挤效果进行对照';
+ if(isStress())$('hintText').textContent='合成满载压力场景 · 环带边界约束保留';
 }
 function applyControlState(measuring=false){
  if(measuring)cancelTool();
  document.querySelectorAll("[data-tool]").forEach(e=>e.disabled=measuring||isStress()||status!=="playing"||(e.dataset.tool==="capacity"&&capacityUses>=5));
- document.querySelectorAll('.levels button,.controls button,.jarHit,#collisionControl').forEach(e=>e.disabled=measuring||(isStress()&&(e.id==='auto'||e.classList.contains('jarHit'))));
+ document.querySelectorAll('.levels button,.controls button,.jarHit').forEach(e=>e.disabled=measuring||(isStress()&&(e.id==='auto'||e.classList.contains('jarHit'))));
 }
 function setAuto(value){if(auto!==!!value){jars.forEach(j=>j.held=false);autoDrain=-1;autoDrainAll=false;}auto=!!value;$('auto').setAttribute('aria-pressed',String(auto));$('auto').textContent=isStress()?'15000 粒循环中':isGenerated()&&generatedCertificate?(auto?'Ⅱ 暂停解证':'▶ 回放通关解证'):auto?'Ⅱ 暂停演示':'▶ 自动演示';$('hintText').textContent=auto?'看沙粒流动，慢慢归位':'按住管罐，让沙子流动';updateModeUi();}
 function seedStress(){
@@ -583,43 +775,11 @@ function trackNormal(x,y){
  else if(qy<=0){distance=qx-TRACK.r;nx=x<0?-1:1;ny=0;}
  else{const len=Math.sqrt(qx*qx+qy*qy),inv=1/len;distance=len-TRACK.r;nx=qx*inv*(x<0?-1:1);ny=qy*inv*(yy<0?-1:1);}
 }
-const HASH_CELL=.070,HASH_INV=1/HASH_CELL,HASH_W=145,HASH_H=160,HASH_MIN_X=-5,HASH_MIN_Y=-5;
-const head=new Int32Array(HASH_W*HASH_H),next=new Int32Array(MAX),bucket=new Int32Array(MAX);
-const earlierCells=new Int32Array([-1,-HASH_W-1,-HASH_W,-HASH_W+1]);
 function confine(i){trackNormal(pX[i],pY[i]);const limit=TRACK.half-pRadius[i];let off=0;if(distance>limit)off=distance-limit;else if(distance<-limit)off=distance+limit;if(off){pX[i]-=nx*off;pY[i]-=ny*off;const vn=pVX[i]*nx+pVY[i]*ny;if(vn*off>0){pVX[i]-=nx*vn*.9;pVY[i]-=ny*vn*.9;}}}
-function collide(dt){
- if(!particleCollisions){const started=profileEnabled?performance.now():0;for(let i=0;i<count;i++)if(pState[i]===0)confine(i);if(profileEnabled)simProfile.confineMs+=performance.now()-started;return;}
- let stamp=profileEnabled?performance.now():0,pairs=0;
- head.fill(-1);
- for(let i=0;i<count;i++){
-  if(pState[i]!==0){bucket[i]=-1;continue;}
-  // Confined track coordinates are positive in this hash grid, with a padded cell border.
-  const x=((pX[i]-HASH_MIN_X)*HASH_INV)|0,y=((pY[i]-HASH_MIN_Y)*HASH_INV)|0,b=x+y*HASH_W;
-  bucket[i]=b;next[i]=head[b];head[b]=i;
- }
- if(profileEnabled){simProfile.gridMs+=performance.now()-stamp;stamp=performance.now();}
- const attraction=dt*.16;
- for(let i=0;i<count;i++){
-  const b=bucket[i];if(b<0)continue;const ri=pRadius[i],ci=pColor[i];
-  // Own earlier entries + four earlier cells cover each unordered pair once.
-  // Nine-cell traversal previously visited neighboring cell pairs twice then rejected half.
-  for(let cell=0;cell<5;cell++){
-   for(let k=cell===0?next[i]:head[b+earlierCells[cell-1]];k>=0;k=next[k]){
-    if(profileEnabled)pairs++;
-    const vx=pX[i]-pX[k],vy=pY[i]-pY[k],d2=vx*vx+vy*vy,rr=ri+pRadius[k],rr2=rr*rr;
-    if(d2<rr2&&d2>.00000001){
-     const d=Math.sqrt(d2),factor=(rr-d)*.44/d,ox=vx*factor,oy=vy*factor;
-     pX[i]+=ox;pY[i]+=oy;pX[k]-=ox;pY[k]-=oy;collisions++;
-    }else if(ci===pColor[k]&&d2>rr2&&d2<.0045){
-     const ox=vx*attraction,oy=vy*attraction;pVX[i]-=ox;pVY[i]-=oy;pVX[k]+=ox;pVY[k]+=oy;
-    }
-   }
-  }
- }
- if(profileEnabled){simProfile.candidatePairs+=pairs;simProfile.neighborsMs+=performance.now()-stamp;stamp=performance.now();}
- // One final confinement after all pair corrections replaces redundant pre-collision confinement.
+function confineFlow(){
+ const started=profileEnabled?performance.now():0;
  for(let i=0;i<count;i++)if(pState[i]===0)confine(i);
- if(profileEnabled)simProfile.confineMs+=performance.now()-stamp;
+ if(profileEnabled)simProfile.confineMs+=performance.now()-started;
 }
 function burst(j){for(let i=0;i<40;i++)sparks.push({x:j.x+(random()-.5)*j.w,y:BASE+random()*H,vx:(random()-.5)*1.1,vy:.3+random()*1.8,life:.7+random()*.7,age:0,size:.025+random()*.05});}
 function finish(win){if(status!=='playing')return;status=win?'won':'lost';cancelTool();applyControlState();jars.forEach(j=>j.held=false);releasePointer();$('resultTitle').textContent=win?'Beautifully sorted!':'传送带装满了';$('resultText').textContent=win?'所有颜色，恰好归位。':'换个排沙顺序，给流动的颜色留些空间。';$('resultSymbol').textContent=win?'✦':'↻';$('result').classList.add('show');$('again').focus({preventScroll:true});}
@@ -662,7 +822,7 @@ function step(dt){
   }
  }
  if(profileEnabled)simProfile.motionMs+=performance.now()-motionStart;
- collide(dt);
+ confineFlow();
  if(!isStress())for(const j of jars)if(!j.locked&&!j.done&&elapsed>=j.boostUntil&&j.inbound===0&&jarFill(j)===COLS*ROWS&&distinctColors(j)===1&&j.offsets.every(x=>x===0)){
   j.done=true;j.held=false;j.doneAt=elapsed;j.visual.cap.visible=true;doneEls[j.id].classList.add('show');burst(j);
  }
@@ -777,8 +937,27 @@ document.querySelectorAll('[data-tool]').forEach(e=>e.addEventListener('click',(
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selectedTool){cancelTool();toolMessage('已取消道具选择');}});
 // Read-only inspection is always available; deterministic stepping only exists in test mode.
 window.sandDemo={snapshot};
-function setCollisions(value){particleCollisions=!!value;reset(level);}
-$("collisionControl").addEventListener("click",()=>setCollisions(!particleCollisions));
+// Trusted semantic capture follows rendered positions, never snapshot/collector masks.
+// Only the frozen observation crosses into either policy's input.
+window.sandPlayer=SandPlayerObservation.createObserver(()=>{
+ renderData();updateHud();
+ let cursor=0;
+ const visibleJars=jars.map(j=>{
+  const sand=[];
+  for(let k=0;k<j.cells.length;k++)if(j.cells[k]===1){
+   sand.push({color:j.grid[k],y:(boardPos[cursor*3+1]-j.base)/j.height});cursor++;
+  }
+  return {sand,fullArea:COLS*ROWS,rowHeight:1/ROWS,locked:!lockEls[j.id].hidden,
+   lockColor:j.lockColor,done:doneEls[j.id].classList.contains('show')};
+ });
+ const movingSand=[],point=new THREE.Vector3();
+ for(let i=0;i<count;i++){
+  point.set(particlePos[i*3],particlePos[i*3+1],particlePos[i*3+2]).add(sand.position).project(camera);
+  if(point.z>=-1&&point.z<=1)movingSand.push({x:(point.x+1)/2,y:(1-point.y)/2,color:pColor[i]});
+ }
+ return {jars:visibleJars,movingSand,status,capacityPercent:parseInt($('percentage').textContent,10)};
+});
+function setCollisions(value){if(value!==false)throw new Error('仅支持推挤关闭');reset(level);}
 if(testMode){window.sandDemo.useBooster=useBooster;window.sandDemo.setCollisions=setCollisions;window.sandDemo.seedProbe=()=>Array.from({length:32},(_,i)=>[pX[i],pY[i],pRadius[i],pColor[i]]);}
 if(testMode)window.sandDemo.profileAdvance=seconds=>{clearProfile();profileEnabled=true;const started=performance.now();const result=window.sandDemo.advance(seconds);const totalMs=performance.now()-started;profileEnabled=false;return {totalMs,profile:{...simProfile},snapshot:result};};
 if(testMode)Object.assign(window.sandDemo,{advance(seconds,draw=true){for(let n=0;n<Math.ceil(seconds/FIXED);n++){step(FIXED);if(status!=='playing')break;}if(draw){renderData();updateHud();renderer.render(scene,camera);}return snapshot();},reset(which=level){reset(which);return snapshot();},setAuto,hold(j,value){auto=false;jars[j].held=!!value&&!jars[j].locked;},render(){renderData();renderer.render(scene,camera);},pause(value){paused=value;}});
@@ -793,7 +972,7 @@ const perf = (() => {
  const VERSION=APP_BUILD;
  let running=false,previous=null,startTime=0,hiddenSince=null,hiddenMs=0,activeMs=0,targetMs=60000,phase=0,frames=[],samples=[],bucketFrames=[],lastFlush=0,report=null,uploading=false,lastUi=0,sessionId='';
  let runPlan=[],runKind='three-patterns';
- function applyPhase(){const item=runPlan[phase];particleCollisions=item.particleCollisions;reset(item.level);setAuto(true);}
+ function applyPhase(){const item=runPlan[phase];reset(item.level);setAuto(true);}
  const rounded=x=>Math.round(x*100)/100;
  function statistics(items){
   if(!items.length)return {frames:0,activeMs:0,averageFps:0,meanFrameMs:0,p95FrameMs:0,maxFrameMs:0,framesOver33ms:0,framesOver50ms:0,simulationMeanMs:0,updateMeanMs:0,renderSubmitMeanMs:0,peakParticles:0,simulationSteps:0,simulatedMs:0,droppedSimulationMs:0,maxBacklogMs:0,simulationBreakdownMeanMs:{motion:0,grid:0,neighbors:0,confinement:0}};
@@ -805,9 +984,8 @@ const perf = (() => {
  function start(duration=60000){
   if(running||uploading||generationBusy)return;
   targetMs=testMode?duration:60000;activeMs=0;previous=null;startTime=performance.now();hiddenSince=null;hiddenMs=0;phase=0;frames=[];samples=[];bucketFrames=[];lastFlush=0;lastUi=0;report=null;sessionId=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
-  runKind=isStress()?'upper-bound-ab':'three-patterns';
-  const first=particleCollisions;
-  runPlan=runKind==='upper-bound-ab'?[first,!first].map(on=>({level:STRESS_LEVEL,particleCollisions:on,name:'15000粒 · 推挤'+(on?'开':'关')})):[0,1,2].map(which=>({level:which,particleCollisions:first,name:levelNames[which]}));
+  runKind=isStress()?'upper-bound-single':'three-patterns';
+  runPlan=runKind==='upper-bound-single'?[{level:STRESS_LEVEL,particleCollisions:false,name:'15000粒 · 推挤关闭'}]:[0,1,2].map(which=>({level:which,particleCollisions:false,name:levelNames[which]}));
   $('perfResult').classList.remove('show');running=true;stage.classList.add('measuring');applyPhase();applyControlState(true);$('perfButton').textContent='结束测试';ui();
  }
  async function upload(){
@@ -826,9 +1004,9 @@ const perf = (() => {
  function stop(reason='manual'){
   if(!running)return null;flush();running=false;previous=null;applyControlState(false);stage.classList.remove('measuring');$('perfButton').textContent='性能测试 · 60秒';
   const end=performance.now();if(hiddenSince!==null){hiddenMs+=end-hiddenSince;hiddenSince=null;}
-  report={schemaVersion:1,kind:'sand-performance',build:VERSION,sessionId,createdAt:new Date().toISOString(),completed:reason==='duration',stopReason:reason,targetActiveMs:targetMs,wallMs:rounded(end-startTime),hiddenMs:rounded(hiddenMs),environment:{testMode,userAgent:navigator.userAgent.slice(0,512),viewport:{width:innerWidth,height:innerHeight},devicePixelRatio,renderPixelRatio:renderer.getPixelRatio(),webgl:renderer.capabilities.isWebGL2?'WebGL2':'WebGL1'},method:{clock:'raw requestAnimationFrame timestamp deltas; hidden transitions excluded',scenario:runKind==='upper-bound-ab'?'fixed synthetic 15000 belt grains and 17 jars; two equal phases with pair interactions toggled; same seed on reset':'three automatic patterns, each one third of active duration; restart completed rounds',timings:'CPU simulation / data+HUD update / renderer.render submission; not GPU execution',simulation:'60 Hz; at most 2 fixed steps/frame and 6ms soft CPU budget; 250ms maximum backlog, excess explicitly counted',fixedHz:1/FIXED,notes:'No hardware identifiers, GPU model, temperature or battery collected. In-memory samples discarded on reload.'},experiment:{kind:runKind,synthetic:runKind==='upper-bound-ab',beltParticleTarget:runKind==='upper-bound-ab'?15000:null,regularJarCount:runKind==='upper-bound-ab'?14:null,magicalJarCount:runKind==='upper-bound-ab'?3:null,boundaryConstraints:true,phaseOrder:runPlan.map(p=>({name:p.name,level:p.level,particleCollisions:p.particleCollisions}))},summary:statistics(frames),phases:runPlan.map((item,p)=>({phase:p,name:item.name,level:item.level,particleCollisions:item.particleCollisions,...statistics(frames.filter(x=>x[6]===p))})),samples};
+  report={schemaVersion:1,kind:'sand-performance',build:VERSION,sessionId,createdAt:new Date().toISOString(),completed:reason==='duration',stopReason:reason,targetActiveMs:targetMs,wallMs:rounded(end-startTime),hiddenMs:rounded(hiddenMs),environment:{testMode,userAgent:navigator.userAgent.slice(0,512),viewport:{width:innerWidth,height:innerHeight},devicePixelRatio,renderPixelRatio:renderer.getPixelRatio(),webgl:renderer.capabilities.isWebGL2?'WebGL2':'WebGL1'},method:{clock:'raw requestAnimationFrame timestamp deltas; hidden transitions excluded',scenario:runKind==='upper-bound-single'?'fixed synthetic 15000 belt grains and 17 jars; one phase; pair interactions disabled; boundary constraints retained':'three automatic patterns, each one third of active duration; restart completed rounds',timings:'CPU simulation / data+HUD update / renderer.render submission; not GPU execution',simulation:'60 Hz; at most 2 fixed steps/frame and 6ms soft CPU budget; 250ms maximum backlog, excess explicitly counted',fixedHz:1/FIXED,notes:'No hardware identifiers, GPU model, temperature or battery collected. In-memory samples discarded on reload.'},experiment:{kind:runKind,synthetic:runKind==='upper-bound-single',beltParticleTarget:runKind==='upper-bound-single'?15000:null,regularJarCount:runKind==='upper-bound-single'?14:null,magicalJarCount:runKind==='upper-bound-single'?3:null,boundaryConstraints:true,phaseOrder:runPlan.map(p=>({name:p.name,level:p.level,particleCollisions:p.particleCollisions}))},summary:statistics(frames),phases:runPlan.map((item,p)=>({phase:p,name:item.name,level:item.level,particleCollisions:item.particleCollisions,...statistics(frames.filter(x=>x[6]===p))})),samples};
   $('perfNumbers').textContent=`${report.completed?'完成测试':'提前结束'} · ${rounded(activeMs/1000)} 秒前台采样\n平均 ${report.summary.averageFps} FPS\nP95 帧间隔 ${report.summary.p95FrameMs} ms\n超过 50 ms：${report.summary.framesOver50ms} 帧\n峰值流动沙：${report.summary.peakParticles} 粒`;
-  if(runKind==='upper-bound-ab')$('perfNumbers').textContent+='\n'+report.phases.map(p=>p.name+'：'+p.averageFps+' FPS').join('\n');
+  if(runKind==='upper-bound-single')$('perfNumbers').textContent+='\n'+report.phases.map(p=>p.name+'：'+p.averageFps+' FPS').join('\n');
   $('perfRetry').hidden=false;$('perfResult').classList.add('show');$('perfClose').focus({preventScroll:true});void upload();return report;
  }
  function record(now,sim,update,submit,steps,diagnostics={}){
@@ -881,9 +1059,9 @@ function loop(now){
 }
 // Generation is accepted only after the production 60 Hz simulation wins.
 function loadGenerated(spec,certificate=null){
- if(certificate&&(certificate.engineBuild!==APP_BUILD||certificate.levelId!==spec.id||certificate.status!=="replay-verified"))throw new Error("解证与关卡或规则版本不匹配");
+ if(certificate&&(certificate.engineBuild!==APP_BUILD||certificate.levelId!==spec.id||SandEvidenceCore.inspectCertificate(certificate,spec,RUNTIME_SOURCES).status!=='matched'))throw new Error("解证与关卡或规则版本不匹配");
  const checked=SandLevelGenerator.inspect(spec);if(!checked.valid)throw new Error('生成关卡格式无效：'+checked.errors.join('；'));
- generatedLevel=JSON.parse(JSON.stringify(spec));generatedCertificate=certificate;auto=false;reset(4);return snapshot();
+ generatedLevel=JSON.parse(JSON.stringify(spec));generatedCertificate=certificate?JSON.parse(JSON.stringify(certificate)):null;auto=false;reset(4);return snapshot();
 }
 function generatedRun(){return generatedCertificate?.runs.find(r=>r.particleCollisions===particleCollisions);}
 function driveRecordedSolution(){
@@ -894,8 +1072,8 @@ function driveRecordedSolution(){
 async function certifyGenerated(spec,onProgress=()=>{},options={}){
  const runs=[];const maxSteps=options.maxSteps??9000;
  if(!Number.isInteger(maxSteps)||maxSteps<1||maxSteps>18000)throw new Error('验证步数须为1–18000');
- for(const collisions of [false,true]){
-  particleCollisions=collisions;loadGenerated(spec);setAuto(false);const actions=[];
+ for(const collisions of [false]){
+  loadGenerated(spec);setAuto(false);const actions=[];
   let previousMask=-1,peakTransit=0,holdChanges=0,steps=0,invalid=null;const started=performance.now();
   while(status==='playing'&&steps<maxSteps){
    const until=Math.min(maxSteps,steps+120);const batchStart=performance.now();
@@ -921,7 +1099,7 @@ async function certifyGenerated(spec,onProgress=()=>{},options={}){
   if(result.status!=='won'||!end.conserved||!end.finite||end.outsideTrack)return {status:result.status==='unknown'?'unknown':'rejected',reason:result.reason,runs};
  }
  const metrics={peakTransit:Math.max(...runs.map(r=>r.metrics.peakTransit)),peakLoad:Math.max(...runs.map(r=>r.metrics.peakLoad)),rowsEmitted:Math.max(...runs.map(r=>r.metrics.rowsEmitted)),holdChanges:Math.max(...runs.map(r=>r.metrics.holdChanges)),simulationSeconds:Math.max(...runs.map(r=>r.metrics.simulationSeconds))};
- return {status:'replay-verified',engineBuild:APP_BUILD,generatorVersion:spec.generatorVersion,levelId:spec.id,fixedHz:1/FIXED,noBoosters:true,verifiedAt:new Date().toISOString(),strategy:'mixed-to-anchor-v1',scope:'demo-rules-two-collision-modes',runs,metrics,difficulty:SandLevelGenerator.grade(spec,{...metrics,status:"won",actions:metrics.holdChanges})};
+ return {status:'replay-verified',engineBuild:APP_BUILD,generatorVersion:spec.generatorVersion,levelId:spec.id,fixedHz:1/FIXED,noBoosters:true,verifiedAt:new Date().toISOString(),strategy:'mixed-to-anchor-v1',scope:'demo-rules-single-collision-off',runs,metrics,difficulty:SandLevelGenerator.grade(spec,{...metrics,status:"won",actions:metrics.holdChanges})};
 }
 function drawGenerationArtwork(spec,verified=false){
  const canvas=$('generationArtwork'),ctx=canvas.getContext('2d'),n=spec.jars.length;
@@ -943,40 +1121,58 @@ function previewGenerationArtwork(){
 }
 function lockGenerationInputs(locked){for(const id of ['generationTheme','generationTier','generationSeed'])$(id).disabled=locked;}
 function generationText(text){$('generationStatus').textContent=text;}
-function cancelGeneration(){generationRequest++;if(generationListener){window.removeEventListener("message",generationListener);generationListener=null;}if(generationFrame){generationFrame.remove();generationFrame=null;}if(generationTimer)clearTimeout(generationTimer);generationTimer=null;generationBusy=false;paused=false;lockGenerationInputs(false);$('generateStart').disabled=false;}
+function cancelGeneration(){generationRequest++;if(generationAbort){const abort=generationAbort;generationAbort=null;abort(new Error("cancelled"));}if(generationListener){window.removeEventListener("message",generationListener);generationListener=null;}if(generationFrame){generationFrame.remove();generationFrame=null;}if(generationTimer)clearTimeout(generationTimer);generationTimer=null;generationBusy=false;paused=false;lockGenerationInputs(false);$('generateStart').disabled=false;}
 function downloadGenerated(){if(!generatedLevel||!generatedCertificate)return;const blob=new Blob([JSON.stringify({level:generatedLevel,certificate:generatedCertificate},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=generatedLevel.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function presentGeneration(spec,certificate){
  loadGenerated(spec,certificate);drawGenerationArtwork(spec,true);const d=certificate.difficulty;
- $('generationSummary').textContent=`${spec.themeLabel||"图案"} · ${d.label} · ${d.score}/100 · ${spec.jars.length}罐\n峰值占用 ${Math.round(certificate.metrics.peakLoad*100)}% · 回放 ${certificate.metrics.simulationSeconds.toFixed(1)} 秒\n推挤开 / 关均通关 · 不使用道具`;
+ $('generationSummary').textContent=`${spec.themeLabel||"图案"} · ${d.label} · ${d.score}/100 · ${spec.jars.length}罐\n峰值占用 ${Math.round(certificate.metrics.peakLoad*100)}% · 回放 ${certificate.metrics.simulationSeconds.toFixed(1)} 秒\n独立回放通过 · 不使用道具`;
  $('generatedPlay').hidden=false;$('generatedDownload').hidden=false;
- $('subHint').textContent=`种子 ${spec.seed} · ${d.label} · 两模式回放通过`;
+ $('subHint').textContent=`种子 ${spec.seed} · ${d.label} · 独立回放通过`;
  generationText('已验证：已找到可通关操作序列。难度为指标估计，尚未经过真人校准。');
 }
-function launchGeneration(){
+function generationTask(spec,type,run,request){
+ return new Promise((resolve,reject)=>{
+  generationAbort=reject;let sent=false;
+  const frame=document.createElement('iframe');generationFrame=frame;frame.title='独立关卡验证器';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;Object.assign(frame.style,{position:'fixed',left:'-10000px',top:'0',width:'450px',height:'800px',border:'0',pointerEvents:'none'});
+  const finish=(error,result)=>{window.removeEventListener('message',listener);frame.remove();if(generationFrame===frame)generationFrame=null;generationListener=null;generationAbort=null;error?reject(error):resolve(result);};
+  const listener=event=>{
+   if(request!==generationRequest||event.source!==frame.contentWindow||event.data?.channel!=='sand-generation')return;
+   const msg=event.data;
+   if(msg.runtimeFingerprint!==RUNTIME_FINGERPRINT){finish(new Error('验证器源码与当前页面不一致，请刷新后重试'));return;}
+   if(msg.type==='ready'&&!sent){sent=true;frame.contentWindow.postMessage({channel:'sand-generation',type,request,level:spec,run},'*');return;}
+   if(msg.request!==request)return;
+   if(msg.type==='progress')generationText(`${type==='verify'?'找解':'独立回放'} · 已模拟 ${msg.progress.simulatedSeconds.toFixed(1)} 秒`);
+   if(msg.type==='error')finish(new Error(msg.message));
+   if(msg.type==='result')finish(null,msg.result);
+  };
+  generationListener=listener;window.addEventListener('message',listener);
+  const url=new URL(location.href);url.search='?test=1&certifier=1';url.hash='';frame.src=url.href;document.body.append(frame);
+ });
+}
+async function launchGeneration(){
  cancelGeneration();if(window.sandPerf?.snapshot().running)return;
  const seed=$('generationSeed').value.trim()||'sand-1',tier=$('generationTier').value,theme=$('generationTheme').value;
  if(seed.length>64){generationText('种子最多64个字符');return;}
  generationBusy=true;paused=true;lockGenerationInputs(true);$('generateStart').disabled=true;$('generatedPlay').hidden=true;$('generatedDownload').hidden=true;$('generationSummary').textContent='';
- const request=generationRequest;let attempt=0;const attempts=3;let candidate=SandLevelGenerator.generate({seed,tier,theme,attempt});
- generationFrame=document.createElement('iframe');generationFrame.title='独立关卡验证器';generationFrame.setAttribute('aria-hidden','true');generationFrame.tabIndex=-1;Object.assign(generationFrame.style,{position:'fixed',left:'-10000px',top:'0',width:'450px',height:'800px',border:'0',pointerEvents:'none'});
- const url=new URL(location.href);url.search='?test=1&certifier=1';url.hash='';generationFrame.src=url.href;document.body.append(generationFrame);
+ const request=generationRequest;
  generationTimer=setTimeout(()=>{if(request===generationRequest){cancelGeneration();generationText('验证超时，未接受候选。可以换种子重试；这不代表关卡无解。');}},240000);
- drawGenerationArtwork(candidate,false);generationText('正在启动独立验证器…');
- const listener=event=>{
-  if(request!==generationRequest){window.removeEventListener('message',listener);return;}
-  if(event.source!==generationFrame?.contentWindow||event.data?.channel!=='sand-generation')return;
-  const msg=event.data;
-  if(msg.type==='ready')generationFrame.contentWindow.postMessage({channel:'sand-generation',type:'verify',request,level:candidate},'*');
-  if(msg.type==='progress')generationText(`验证候选 ${attempt+1}/${attempts} · 推挤${msg.progress.mode==='on'?'开':'关'} · 已模拟 ${msg.progress.simulatedSeconds.toFixed(1)} 秒`);
-  if(msg.type==='error'){window.removeEventListener('message',listener);cancelGeneration();generationText('验证失败：'+msg.message);}
-  if(msg.type==='result'){
-   if(msg.result.status==='replay-verified'){
-    window.removeEventListener('message',listener);const result=msg.result;cancelGeneration();presentGeneration(candidate,result);
-   }else if(++attempt<attempts){candidate=SandLevelGenerator.generate({seed,tier,theme,attempt});drawGenerationArtwork(candidate,false);generationFrame.contentWindow.postMessage({channel:'sand-generation',type:'verify',request,level:candidate},'*');}
-   else{window.removeEventListener('message',listener);cancelGeneration();generationText('三个候选均未获得通过证据。请换种子重试；未验证不等于无解。');}
+ try{
+  for(let attempt=0;attempt<3;attempt++){
+   const spec=SandLevelGenerator.generate({seed,tier,theme,attempt});drawGenerationArtwork(spec,false);generationText('正在启动独立验证器…');
+   const candidate=await generationTask(spec,'verify',null,request);if(request!==generationRequest)return;
+   if(candidate.status!=='replay-verified')continue;
+   SandEvidenceCore.validateRuns(spec,candidate.runs);const replays=[];
+   for(const run of candidate.runs){replays.push(await generationTask(spec,'replay',run,request));if(request!==generationRequest)return;}
+   const certificate=SandEvidenceCore.makeCertificate(spec,candidate,replays,RUNTIME_SOURCES);
+   cancelGeneration();presentGeneration(spec,certificate);return;
   }
- };
- generationListener=listener;window.addEventListener('message',listener);
+  cancelGeneration();generationText('三个候选均未获得通过证据。请换种子重试；未验证不等于无解。');
+ }catch(error){if(request!==generationRequest)return;cancelGeneration();generationText('验证失败：'+error.message);}
+}
+async function replayGenerated(spec,run,onProgress=()=>{}){
+ const session=SandReplayInput.createSession(window.sandDemo,spec,run);let result;
+ for(let end=0;end<run.steps;){end=Math.min(run.steps,end+60);result=session.advanceTo(end);onProgress({mode:run.particleCollisions?'on':'off',simulatedSeconds:result.steps/60});if(result.outcome!=='prefix')break;await new Promise(resolve=>setTimeout(resolve,0));}
+ return result;
 }
 $('generationOpen').addEventListener('click',()=>{if(window.sandPerf?.snapshot().running)return;$('generationPanel').classList.add('show');previewGenerationArtwork();$('generationSeed').focus();});
 $('generationClose').addEventListener('click',()=>{if(generationBusy){cancelGeneration();generationText('已取消验证，候选未接受');}$('generationPanel').classList.remove('show');});
@@ -985,13 +1181,13 @@ $('generateStart').addEventListener('click',launchGeneration);$('generatedDownlo
 $('generatedPlay').addEventListener('click',()=>{$('generationPanel').classList.remove('show');auto=false;reset(4);});
 if(certifierMode){
  window.addEventListener('message',async event=>{
-  if(event.source!==parent||event.data?.channel!=='sand-generation'||event.data.type!=='verify')return;
-  const reply=data=>parent.postMessage({channel:'sand-generation',...data},'*');
-  try{const result=await certifyGenerated(event.data.level,progress=>reply({type:'progress',progress}));reply({type:'result',result});}catch(error){reply({type:'error',message:String(error.message)});}
+  if(event.source!==parent||event.data?.channel!=='sand-generation'||!['verify','replay'].includes(event.data.type))return;
+  const reply=data=>parent.postMessage({channel:'sand-generation',runtimeFingerprint:RUNTIME_FINGERPRINT,request:event.data.request,...data},'*');
+  try{const progress=p=>reply({type:'progress',progress:p});const result=event.data.type==='verify'?await certifyGenerated(event.data.level,progress):await replayGenerated(event.data.level,event.data.run,progress);reply({type:'result',result});}catch(error){reply({type:'error',message:String(error.message)});}
  });
- parent.postMessage({channel:'sand-generation',type:'ready'},'*');
+ parent.postMessage({channel:'sand-generation',runtimeFingerprint:RUNTIME_FINGERPRINT,type:'ready'},'*');
 }
-if(testMode)Object.assign(window.sandDemo,{loadGenerated,certifyGenerated,generatedCertificate:()=>generatedCertificate,generate:options=>SandLevelGenerator.generate(options)});
+if(testMode)Object.assign(window.sandDemo,{loadGenerated,certifyGenerated,replayGenerated,generatedCertificate:()=>generatedCertificate,generate:options=>SandLevelGenerator.generate(options),inspectCertificate:(record,spec)=>SandEvidenceCore.inspectCertificate(record,spec,RUNTIME_SOURCES)});
 
 reset(new URLSearchParams(location.search).get("level")==="stress"?STRESS_LEVEL:new URLSearchParams(location.search).get("level")==="locks"?5:0);if(!certifierMode)requestAnimationFrame(loop);
 })();

@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sand Around · 校准试玩</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#202137;color:#f4f2ff;font:15px system-ui,sans-serif}main{max-width:1040px;margin:auto;display:grid;grid-template-columns:minmax(320px,480px) 1fr;gap:24px;padding:20px}iframe{width:100%;height:min(90vh,850px);border:0;border-radius:16px;background:#24213a}aside{padding:8px}h1{font-size:23px}p{line-height:1.7;color:#d0cce3}label{display:block;margin:18px 0 6px}select,input,textarea,button{font:inherit;border:1px solid #70658d;border-radius:8px;padding:10px;background:#302c49;color:#fff;width:100%}button{background:#7661c8;margin-top:12px;cursor:pointer}textarea{height:90px}#notice{color:#e7ce89}#summary{font-size:13px;white-space:pre-wrap}@media(max-width:740px){main{display:block;padding:10px}iframe{height:78vh}aside{padding:10px}}
+</style>
+<main><iframe id="game" title="当前校准关卡"></iframe><aside><h1>校准试玩</h1><p>按住瓶子排沙，松手接沙。先完成一次尝试，再记录结果。这里隐藏了自动演示与道具，记录仅保存在本页，离开前请导出。</p>
+<label for="sample">关卡</label><select id="sample"></select><button id="start">开始 / 重新载入此关</button>
+<label for="group">玩家经验</label><select id="group"><option value="new">第一次接触</option><option value="experienced">熟悉这类玩法</option></select>
+<label for="alias">匿名代号（可留空）</label><input id="alias" maxlength="32">
+<label for="outcome">首次尝试结果</label><select id="outcome"><option value="abandoned">放弃 / 未完成</option><option value="won">成功</option><option value="failed">失败</option></select>
+<label for="attempts">首次通关用了几次尝试（未通关留空）</label><input id="attempts" type="number" min="1">
+<label for="understood">颜色锁规则</label><select id="understood"><option value="not-applicable">本关没有锁</option><option value="not-yet">尚未填写</option><option value="yes">理解</option><option value="no">没有理解</option></select>
+<label for="notes">遇到的问题</label><textarea id="notes"></textarea><button id="record">保存本次记录</button><button id="download">导出记录 JSON</button><p id="notice" role="status">正在载入样例…</p><p id="summary"></p></aside></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),records=[];let samples=[],engine=null,current=null,previous=0,activeSeconds=0,firstTerminal=null;
+const pressurePack=new URLSearchParams(location.search).get('pack')==='pressure',pack=pressurePack?'m3-pressure-v1':'m3-exploration-v1';
+async function init(){
+ samples=await(await fetch(pressurePack?'pressure-samples.json':'calibration-samples.json')).json();
+ if(pressurePack)document.querySelector('h1').textContent='第二轮校准试玩';
+ for(const sample of samples){const option=document.createElement('option');option.value=sample.slot;option.textContent=sample.slot;$('sample').append(option);}start();
+}
+function start(){engine=null;current=samples.find(s=>s.slot===$('sample').value);activeSeconds=0;firstTerminal=null;previous=0;$('outcome').value='abandoned';$('understood').value=current.level.locks?.length?'not-yet':'not-applicable';$('attempts').value='';$('notes').value='';$('notice').textContent='试玩中：'+current.slot;$('game').src='SandAround.html?test=1&manual='+current.slot;}
+$('game').addEventListener('load',()=>{
+ const win=$('game').contentWindow;if(!current||!win.sandDemo)return;
+ engine=win.sandDemo;engine.loadGenerated(current.level);engine.setAuto(false);
+ const style=win.document.createElement('style');style.textContent='.levels,#boosters,#auto,#perfButton{display:none!important}';win.document.head.append(style);
+ for(const id of ['reset','again'])win.document.getElementById(id).addEventListener('click',()=>{if(firstTerminal===null){firstTerminal={status:'abandoned',activeSeconds};$('outcome').value='abandoned';}previous=0;});
+});
+function frame(now){
+ if(engine&&previous&&!document.hidden){const delta=(now-previous)/1000;engine.scheduleFrame(delta);if(firstTerminal===null)activeSeconds+=delta;}
+ previous=document.hidden?0:now;requestAnimationFrame(frame);
+}
+setInterval(()=>{if(engine&&firstTerminal===null){const status=engine.snapshot().status;if(status!=='playing'){firstTerminal={status,activeSeconds};$('outcome').value=status==='won'?'won':'failed';$('notice').textContent='本次'+(status==='won'?'已通关':'已结束')+'，请记录首次尝试结果。';}}},500);
+$('start').addEventListener('click',start);
+$('record').addEventListener('click',()=>{
+ records.push({slot:current.slot,levelId:current.level.id,playerGroup:$('group').value,playerAlias:$('alias').value,order:records.length+1,device:/Mobi/.test(navigator.userAgent)?'mobile':'desktop',firstAttempt:$('outcome').value,attemptsToFirstWin:$('attempts').value?Number($('attempts').value):null,abandoned:$('outcome').value==='abandoned',activeSeconds:Math.round((firstTerminal?.activeSeconds??activeSeconds)*10)/10,boostersUsed:false,hintsUsed:false,lockRuleUnderstood:$('understood').value,notes:$('notes').value});
+ $('summary').textContent=records.map(r=>r.slot+' · '+r.firstAttempt).join('\n');$('notice').textContent='已保存在本页，共 '+records.length+' 条；请导出。';
+});
+$('download').addEventListener('click',()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify({format:'sand-manual-calibration-v1',pack,records},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=pressurePack?'sand-human-pressure.json':'sand-human-calibration.json';a.click();URL.revokeObjectURL(url);
+});
+init().catch(error=>{$('notice').textContent='载入失败：'+error.message;});requestAnimationFrame(frame);
+</script></html>

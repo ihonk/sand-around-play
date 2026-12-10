@@ -1,11 +1,13 @@
 # Sand Around · 试玩
 
-[打开游戏](https://ihonk.github.io/sand-around-play/)
+[第二轮压力校准 · 5关](https://ihonk.github.io/sand-around-play/calibration-review.html?pack=pressure)
 
-这是仅用于 GitHub Pages 发布的游戏页面仓库，当前版本 `2026-12-07-generation-v8`。
+[普通游戏](https://ihonk.github.io/sand-around-play/) · [首轮校准 · 12关](https://ihonk.github.io/sand-around-play/calibration-review.html)
 
-按住管罐排沙，松手接收顶部同色沙，所有管罐单色满罐即可通关。支持反转、整理、扩容，以及种子生成关卡与通关解证回放。测试种子：`batch-v8-0`、`batch-v8-1`、`batch-v8-2`。
+当前游戏版本 `2026-12-09-no-push-v12`，固定关闭粒间推挤。第二轮样例包 `m3-pressure-v1`，5个候选均取得当前规则下的独立通关回放证据，真人难度尚待确认。
 
-页面自包含，无需安装依赖。静态站点支持下载性能报告，没有报告回传后端。
+按住管罐排沙，松手接收顶部同色沙，所有管罐单色满罐即可通关。校准页隐藏自动演示和道具，记录只保存在本页内存；离开前请导出 `sand-human-pressure.json`，不会自动上传。
 
-发布方式：`main` 分支根目录，`.nojekyll` 禁用 Jekyll 转换。更新 `index.html` 并推送会触发 Pages 发布。内嵌 Three.js 的 MIT 许可保留在 HTML 中。
+本仓库仅包含公开可玩的HTML、样例关卡JSON与本说明，不包含私有源码历史、研究报告或玩家记录。`index.html` 与 `SandAround.html` 为相同的自包含游戏，后者供校准页加载。无需安装依赖，保留内嵌 Three.js MIT 许可。
+
+发布方式：`main` 根目录 GitHub Pages，`.nojekyll` 禁用 Jekyll。没有性能报告回传后端。
