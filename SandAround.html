@@ -539,7 +539,7 @@ renderer.setClearColor(0x000000,0);
 const scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(-4.5,4.5,8,-8,.1,30);
 camera.position.set(0,0,12);camera.lookAt(0,0,0);
 const TAU=Math.PI*2, COLS=24, ROWS=96, MAX=18000, FIXED=1/60;
-const APP_BUILD="2026-12-10-multicolor-v13", MAX_CATCHUP_STEPS=2, SIM_BUDGET_MS=6, MAX_BACKLOG=.25;
+const APP_BUILD="2026-12-10-belt-recovery-v14", MAX_CATCHUP_STEPS=2, SIM_BUDGET_MS=6, MAX_BACKLOG=.25;
 const particleCollisions=false;
 let droppedSimSeconds=0;
 const STRESS_LEVEL=3,STRESS_GRAINS=15000,MAX_JARS=17,COLLECT_RESUME_DELAY=.25,COLLECT_JUMP_DURATION=.20;
@@ -715,7 +715,7 @@ function syncJar(j){
  }else if(j.inbound===0){mask=(1<<PALETTE.length)-1;j.tiePick=-1;}
  j.topRow=top;j.target=winner;j.collectMask=mask;
 }
-function canCollect(j,color){return !j.locked&&elapsed>=j.boostUntil&&!j.done&&!j.held&&elapsed>=j.resumeAt&&jarFill(j)<COLS*ROWS&&!!(j.collectMask&(1<<color));}
+function canCollect(j,color){return !j.locked&&elapsed>=j.boostUntil&&!j.done&&(!j.held||(!isStress()&&count>=cap))&&elapsed>=j.resumeAt&&jarFill(j)<COLS*ROWS&&!!(j.collectMask&(1<<color));}
 function compactJar(j){
  j.remap.fill(-1);
  for(let c=0;c<COLS;c++){let row=0,shift=0;
@@ -731,8 +731,8 @@ function compactJar(j){
  j.revision++;syncJar(j);
 }
 function emitRow(j){
- if(j.locked||j.done||elapsed<j.boostUntil||status!=='playing')return;let emitted=0;
- for(let c=0;c<COLS;c++){if(j.cells[c]!==1)continue;const color=j.grid[c];spawn(j.x+(c+.5-COLS/2)*j.px,j.base-.02+(random()-.5)*.045,color);
+ if(j.locked||j.done||elapsed<j.boostUntil||status!=='playing'||count>=cap)return;let emitted=0;
+ for(let c=0;c<COLS;c++){if(count>=cap)break;if(j.cells[c]!==1)continue;const color=j.grid[c];spawn(j.x+(c+.5-COLS/2)*j.px,j.base-.02+(random()-.5)*.045,color);
   if(j.original[c])j.sourceCount--;else{j.landed--;j.reserved--;}
   j.colorCounts[color]--;j.cells[c]=0;emitted++;
  }
@@ -783,7 +783,16 @@ function confineFlow(){
  if(profileEnabled)simProfile.confineMs+=performance.now()-started;
 }
 function burst(j){for(let i=0;i<40;i++)sparks.push({x:j.x+(random()-.5)*j.w,y:BASE+random()*H,vx:(random()-.5)*1.1,vy:.3+random()*1.8,life:.7+random()*.7,age:0,size:.025+random()*.05});}
-function finish(win){if(status!=='playing')return;status=win?'won':'lost';cancelTool();applyControlState();jars.forEach(j=>j.held=false);releasePointer();$('resultTitle').textContent=win?'Beautifully sorted!':'传送带装满了';$('resultText').textContent=win?'所有颜色，恰好归位。':'换个排沙顺序，给流动的颜色留些空间。';$('resultSymbol').textContent=win?'✦':'↻';$('result').classList.add('show');$('again').focus({preventScroll:true});}
+function fullBeltCanRecover(){
+ let colors=0;
+ for(let i=0;i<count;i++){if(pState[i]===2)return true;colors|=1<<pColor[i];}
+ return jars.some(j=>!j.locked&&!j.done&&(
+  // Already full monochrome piles can finish settling and unlock a receiver.
+  (jarFill(j)===COLS*ROWS&&distinctColors(j)===1&&j.offsets.some(x=>x!==0))||
+  // Holding/release and booster timers are temporary, not resource deadlocks.
+  (jarFill(j)<COLS*ROWS&&!!(j.collectMask&colors))));
+}
+function finish(win){if(status!=='playing')return;status=win?'won':'lost';cancelTool();applyControlState();jars.forEach(j=>j.held=false);releasePointer();$('resultTitle').textContent=win?'Beautifully sorted!':'传送带装满了';$('resultText').textContent=win?'所有颜色，恰好归位。':'没有管罐能接收当前颜色，试试调整排沙顺序。';$('resultSymbol').textContent=win?'✦':'↻';$('result').classList.add('show');$('again').focus({preventScroll:true});}
 function step(dt){
  if(disposed||status!=='playing')return;const motionStart=profileEnabled?performance.now():0;elapsed+=dt;fixedSteps++;if(profileEnabled)simProfile.steps++;
  const driveBlend=Math.min(1,dt*12),driftScale=2*Math.sin(.85*dt)*(.09/1.7);
@@ -829,7 +838,7 @@ function step(dt){
  }
  updateColorLocks();
  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.age+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy-=1.5*dt;if(s.age>=s.life)sparks.splice(i,1);}
- if(!isStress()&&count>cap)finish(false);else if(!isStress()&&jars.every(j=>j.done)&&count===0){if(!winAt)winAt=elapsed+.7;if(elapsed>=winAt)finish(true);}
+ if(!isStress()&&count>=cap&&!fullBeltCanRecover())finish(false);else if(!isStress()&&jars.every(j=>j.done)&&count===0){if(!winAt)winAt=elapsed+.7;if(elapsed>=winAt)finish(true);}
 }
 function updateColorLocks(){
  if(!jars.some(j=>j.locked))return;
@@ -874,13 +883,13 @@ function renderData(){
  updateAttrs(sparkle,ns);
  for(let i=0;i<64;i++){const p=pathAt(i/64-elapsed*.012),q=pathAt(i/64-elapsed*.012+.001),a=Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI*.5,cs=Math.cos(a),sn=Math.sin(a),v=[-.08,.05,0,-.025,0,-.025,.08,.05];for(let k=0;k<4;k++){const at=(i*4+k)*3,x=v[k*2],y=v[k*2+1];chevPositions[at]=p[0]+x*cs-y*sn;chevPositions[at+1]=p[1]+x*sn+y*cs;chevPositions[at+2]=0;}}chevGeo.attributes.position.needsUpdate=true;
 }
-function updateHud(){$('capacityUses').textContent=capacityUses+'/5';document.querySelector('[data-tool=capacity]').disabled=isStress()||status!=='playing'||capacityUses>=5||!!window.sandPerf?.snapshot().running;const ratio=count/cap,pct=Math.round(ratio*100);$('percentage').textContent=pct+'%';$('capacity').setAttribute('aria-valuenow',String(Math.min(100,pct)));$('meterFill').style.width=Math.min(100,pct)+'%';$('meterFill').style.background=ratio>.9?'linear-gradient(#ff9880,#f33739 60%,#cb1c3f)':ratio>.75?'linear-gradient(#ffe886,#ffb92d 60%,#dc8d12)':ratio>.55?'linear-gradient(#f4ff85,#cde71d 60%,#a8c00f)':'linear-gradient(#c0ff6d,#65e616 55%,#4db40e)';warningRail.material.color.set(ratio>.9?0xff5864:0xe4e7ff);warningRail.material.opacity=ratio>.9?.75+Math.sin(elapsed*9)*.2:.83;}
+function updateHud(){$('capacityUses').textContent=capacityUses+'/5';document.querySelector('[data-tool=capacity]').disabled=isStress()||status!=='playing'||capacityUses>=5||!!window.sandPerf?.snapshot().running;const ratio=count/cap,pct=Math.round(ratio*100),waiting='传送带已满，暂停排沙，等待回收';if(!isStress()&&ratio>=1&&status==='playing')$('hintText').textContent=waiting;else if($('hintText').textContent===waiting)$('hintText').textContent='按住管罐，让沙子流动';$('percentage').textContent=pct+'%';$('capacity').setAttribute('aria-valuenow',String(Math.min(100,pct)));$('meterFill').style.width=Math.min(100,pct)+'%';$('meterFill').style.background=ratio>.9?'linear-gradient(#ff9880,#f33739 60%,#cb1c3f)':ratio>.75?'linear-gradient(#ffe886,#ffb92d 60%,#dc8d12)':ratio>.55?'linear-gradient(#f4ff85,#cde71d 60%,#a8c00f)':'linear-gradient(#c0ff6d,#65e616 55%,#4db40e)';warningRail.material.color.set(ratio>.9?0xff5864:0xe4e7ff);warningRail.material.opacity=ratio>.9?.75+Math.sin(elapsed*9)*.2:.83;}
 function positionDom(){const w=stage.clientWidth,h=stage.clientHeight;for(const j of jars){const left=(j.x-j.w*.5+4.5)/9*100,top=(8-j.top-.14)/16*100;Object.assign(hitEls[j.id].style,{left:left+'%',top:top+'%',width:j.w/9*100+'%',height:(j.height+.35)/16*100+'%'});Object.assign(doneEls[j.id].style,{left:(j.x+4.5)/9*100+'%',top:(8-(j.base+j.height*.55))/16*100+'%'});Object.assign(lockEls[j.id].style,{left:(j.x+4.5)/9*100+'%',top:(8-(j.base+j.height*.64))/16*100+'%',width:j.w/9*95+'%'});}}
 function resize(){const w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);for(const obj of [sand,board,sparkle])obj.material.uniforms.uScale.value=h/16*dpr;positionDom();}
 function snapshot(){let source=0,stored=0,inbound=0,finite=true,outsideTrack=0,colors=new Array(PALETTE.length).fill(0);
  for(const j of jars){source+=j.done?0:j.sourceCount;stored+=j.landed+(j.done?j.sourceCount:0);inbound+=j.inbound;for(let k=0;k<j.cells.length;k++)if(j.cells[k]===1)colors[j.grid[k]]++;}
  for(let i=0;i<count;i++){colors[pColor[i]]++;if(pState[i]===0){trackNormal(pX[i],pY[i]);if(Math.abs(distance)>TRACK.half-pRadius[i]+.002)outsideTrack++;}if(!Number.isFinite(pX[i])||!Number.isFinite(pY[i]))finite=false;}
- return {build:APP_BUILD,scenario:isStress()?"synthetic-upper-bound":"demo-level",particleCollisions,regularJars:jars.filter(j=>j.kind==="regular").length,magicalJars:jars.filter(j=>j.kind==="magical").length,fixedHz:1/FIXED,backlogMs:accumulator*1000,droppedSimulationMs:droppedSimSeconds*1000,level,elapsed,status,auto,paused,total:totalGrains,source,stored,transit:count,inbound,conserved:source+stored+count===totalGrains,finite,outsideTrack,colors,generated:isGenerated()?{id:generatedLevel.id,seed:generatedLevel.seed,requestedTier:generatedLevel.tier,verification:generatedCertificate?.status||"unverified",difficulty:generatedCertificate?.difficulty||null}:null,unlockEvents:unlockEvents.map(e=>({...e})),capacity:cap,baseCapacity,capacityUses,selectedTool,collisionPairs:collisions,steps:fixedSteps,rowsEmitted:rowEvents,boardPoints:boardCount,fps:Math.round(fps),drawCalls:renderer.info.render.calls,jars:jars.map(j=>({id:j.id,kind:j.kind,remaining:j.sourceCount,received:j.landed,locked:j.locked,lockColor:j.lockColor,unlockedAt:j.unlockedAt,reserved:j.reserved,inbound:j.inbound,fill:jarFill(j),space:COLS*ROWS-jarFill(j),topRow:j.topRow,target:j.target,collectMask:j.collectMask,boosting:elapsed<j.boostUntil,collecting:!j.locked&&!j.held&&elapsed>=j.boostUntil&&elapsed>=j.resumeAt&&!j.done&&jarFill(j)<COLS*ROWS,done:j.done}))};}
+ return {build:APP_BUILD,scenario:isStress()?"synthetic-upper-bound":"demo-level",particleCollisions,regularJars:jars.filter(j=>j.kind==="regular").length,magicalJars:jars.filter(j=>j.kind==="magical").length,fixedHz:1/FIXED,backlogMs:accumulator*1000,droppedSimulationMs:droppedSimSeconds*1000,level,elapsed,status,auto,paused,total:totalGrains,source,stored,transit:count,inbound,conserved:source+stored+count===totalGrains,finite,outsideTrack,colors,generated:isGenerated()?{id:generatedLevel.id,seed:generatedLevel.seed,requestedTier:generatedLevel.tier,verification:generatedCertificate?.status||"unverified",difficulty:generatedCertificate?.difficulty||null}:null,unlockEvents:unlockEvents.map(e=>({...e})),capacity:cap,beltFull:!isStress()&&count>=cap,baseCapacity,capacityUses,selectedTool,collisionPairs:collisions,steps:fixedSteps,rowsEmitted:rowEvents,boardPoints:boardCount,fps:Math.round(fps),drawCalls:renderer.info.render.calls,jars:jars.map(j=>({id:j.id,kind:j.kind,remaining:j.sourceCount,received:j.landed,locked:j.locked,lockColor:j.lockColor,unlockedAt:j.unlockedAt,reserved:j.reserved,inbound:j.inbound,fill:jarFill(j),space:COLS*ROWS-jarFill(j),topRow:j.topRow,target:j.target,collectMask:j.collectMask,boosting:elapsed<j.boostUntil,collecting:!j.locked&&(!j.held||(!isStress()&&count>=cap))&&elapsed>=j.boostUntil&&elapsed>=j.resumeAt&&!j.done&&jarFill(j)<COLS*ROWS,done:j.done}))};}
 // Local demo access: boosters are free; no inventory, ads or remote economy.
 function toolMessage(message){$('hintText').textContent=message;}
 function cancelTool(){selectedTool=null;stage.classList.remove('toolSelected');document.querySelectorAll('[data-tool][aria-pressed]').forEach(e=>e.setAttribute('aria-pressed','false'));$('subHint').textContent='腾出空间，等待同色沙粒归位';}
@@ -1094,7 +1103,7 @@ async function certifyGenerated(spec,onProgress=()=>{},options={}){
   }
   const end=snapshot();
   const outcome=invalid==='invariant-failed'||end.status==='lost'?'failed-replay':invalid||end.status!=='won'?'unknown':'won';
-  const reason=invalid||(end.status==='won'?'completed':end.status==='lost'?'capacity-exceeded':'step-limit');
+  const reason=invalid||(end.status==='won'?'completed':end.status==='lost'?'capacity-blocked':'step-limit');
   const result={particleCollisions:collisions,status:outcome,reason,steps,actions,metrics:{peakTransit,peakLoad:peakTransit/spec.capacity,rowsEmitted:rowEvents,holdChanges,simulationSeconds:elapsed},final:{status:end.status,conserved:end.conserved,colors:end.colors,finite:end.finite,outsideTrack:end.outsideTrack,total:end.total,stored:end.stored,transit:end.transit,allDone:end.jars.every(j=>j.done)}};
   runs.push(result);
   if(result.status!=='won'||!end.conserved||!end.finite||end.outsideTrack)return {status:result.status==='unknown'?'unknown':'rejected',reason:result.reason,runs};
