@@ -29,3 +29,7 @@
 [五幅新景 · 新5关连续试玩](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=diverse)
 
 积木阶梯、星环拱桥、水晶菱镜、绽放折扇、流沙沙漏，均为7管/6500带容量/v15。原10关与旧进度保留；新5关独立保存，导出`sand-sequence-5-results.json`，不会自动上传。新图案已通过程序找解和独立输入回放，真人难度与节奏尚待试玩。
+
+[交错织色 · 3关连续试玩](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=interleave)
+
+新增回环织带、交叠菱格、穿梭锦纹，同一瓶里颜色会在不同高度重复出现。仍为7管/6500容量/v15，已取得独立通关回放证据。原10关和五幅新景保留；新3关独立存档，导出`sand-sequence-interleave-results.json`，不自动上传。新图案真人难度与节奏待试玩。
