@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>沙色之旅 · Sand Around</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#202137;color:#f4f2ff;font:15px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:22px;display:grid;grid-template-columns:minmax(300px,520px) minmax(250px,1fr);gap:28px}h1{font-size:27px;margin:5px 0 10px}h2{font-size:21px;margin:10px 0}p{line-height:1.7;color:#d1cce5;margin:8px 0}header{grid-column:1/-1;display:flex;gap:20px;align-items:center;justify-content:space-between}.eyebrow{font-size:12px;color:#c0b1f7;letter-spacing:.12em}#count{white-space:nowrap;font-size:14px}progress{width:100%;height:8px;accent-color:#a18bf4}iframe{display:block;width:100%;height:min(78vh,780px);min-height:500px;border:0;border-radius:18px;background:#302c49}.panel{align-self:start;padding:10px 0}label{display:block;margin:18px 0 7px}button,select,textarea{font:inherit;color:inherit;border:1px solid #72678e;border-radius:10px;padding:12px;background:#302c49;width:100%}button{cursor:pointer;min-height:46px}button:disabled{cursor:default;opacity:.45}.actions{display:flex;gap:10px;margin:18px 0}.actions button:first-child{flex:1}.actions button:last-child{flex:1.5;background:#806bd0;border-color:#a18bf4}#status{padding:13px;border:1px solid #61557e;border-radius:12px;color:#f2eaff;min-height:52px}#status[data-kind=won]{background:#394652;border-color:#8bd2b1}#status[data-kind=failed]{background:#503447;border-color:#e1a1b0}.small{font-size:13px;color:#b8b0ce}#storageNotice{color:#f2d18d}details{margin:22px 0}summary{cursor:pointer;color:#d8c9ff}textarea{height:85px;resize:vertical}#download{background:#443862}#records{margin-top:12px;font-size:13px;color:#bcb2d4}a{color:#d2c2ff}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d8c5ff;outline-offset:3px}@media(max-width:740px){main{display:block;padding:12px}header{gap:8px;margin-bottom:12px}h1{font-size:23px}iframe{height:65vh;min-height:440px;max-height:660px}.panel{padding:12px 3px}#count{font-size:12px}.actions{position:sticky;bottom:0;background:#202137;padding:10px 0;margin:6px 0;z-index:2}.small{font-size:12px}}
+</style></head>
+<body><main>
+<header><div><div class="eyebrow">SAND AROUND</div><h1>沙色之旅</h1></div><div><div id="count">正在载入…</div><progress id="progress" max="10" value="0" aria-label="已完成关卡"></progress></div></header>
+<iframe id="game" title="当前关卡"></iframe>
+<section class="panel"><div class="eyebrow" id="chapter"></div><h2 id="stageTitle">准备出发</h2><p id="instruction">按住瓶子排沙，松开接沙。</p>
+<p id="status" role="status" aria-live="polite">正在载入关卡…</p><div class="actions"><button id="retry" disabled>重新尝试</button><button id="next" disabled>下一关</button></div>
+<p class="small" id="attemptInfo"></p>
+<label for="stages">关卡旅程</label><select id="stages" disabled></select>
+<p class="small">进度和记录只保存在本机浏览器。离开后，未完成的当前关从头开始；已通关的关卡会保留。</p><p class="small" id="storageNotice" role="status"></p>
+<details><summary>记下这趟旅程的感受（可选）</summary><label for="pace">整体节奏</label><select id="pace" disabled><option value="">尚未填写</option><option value="comfortable">节奏合适</option><option value="repetitive">有些重复</option><option value="intense">有些紧张</option><option value="flat">有些平淡</option></select><label for="notes">哪一段让你印象深刻？</label><textarea id="notes" maxlength="1200" disabled></textarea></details>
+<button id="download" disabled>导出这次旅程的记录</button><p id="records"></p><p class="small"><a href="calibration-review.html?pack=multicolor4">单独试玩山纹与潮汐四关</a></p>
+</section></main>
+<script src="sequence-progress.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),P=SequenceProgress,now=()=>new Date().toISOString(),uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
+let pack,state,key,engine=null,loading=true,activeSeconds=0,previous=0,lastCheck=0,lastSave=0,persistent=true,storageIssue='';
+function save(){
+ if(!state||!key)return;
+ if(state?.draft)P.checkpoint(state,activeSeconds);
+ if(!persistent)return;
+ try{localStorage.setItem(key,JSON.stringify(state));}
+ catch(e){persistent=false;storageIssue='当前浏览器无法保存进度，离开前请导出记录。';$('storageNotice').textContent=storageIssue;}
+}
+function refresh(){
+ const stage=pack.stages[state.currentIndex],done=state.completed.includes(stage.id);
+ $('count').textContent=`第 ${stage.number} / 10 关 · 已完成 ${state.completed.length} 关`;$('progress').value=state.completed.length;
+ $('chapter').textContent=stage.chapter;$('stageTitle').textContent=stage.title;$('instruction').textContent=stage.instruction;
+ $('stages').value=stage.id;for(const option of $('stages').options){const s=pack.stages.find(s=>s.id===option.value);option.disabled=!P.canOpen(state,s.number-1);option.textContent=`${String(s.number).padStart(2,'0')} · ${s.title}${state.completed.includes(s.id)?' ✓':''}`;}
+ $('stages').disabled=loading;$('retry').disabled=loading;$('download').disabled=false;
+ $('next').disabled=loading||!done||stage.number===10;$('next').textContent=stage.number===10&&done?'已完成全部 10 关':'下一关';
+ $('records').textContent=`已保存 ${state.records.length} 次尝试记录${state.draft?'，本次进行中':''}。`;
+}
+function updateAttemptInfo(){if(state?.draft)$('attemptInfo').textContent=`本关第 ${state.draft.attemptIndex} 次尝试 · 前台 ${Math.floor(activeSeconds)} 秒`;}
+function finish(result,reason){
+ const record=P.finish(state,result,now(),activeSeconds,reason);if(!record)return;
+ $('status').dataset.kind=result;
+ $('status').textContent=result==='won'?(state.completed.length===10?'十幅图案，全部归位。旅程完成！可以导出记录，或回到喜欢的关卡。':'这一关已完成，准备好就继续下一幅图案。'):result==='failed'?'传送带没有可回收的出口了，换个排沙顺序再试试。':'本次尝试已结束。';
+ $('attemptInfo').textContent=`第 ${record.attemptIndex} 次尝试 · 前台 ${record.activeSeconds} 秒`;
+ save();refresh();
+}
+function poll(){if(engine&&state.draft){const s=engine.snapshot();if(s.status==='won')finish('won','completed');else if(s.status==='lost')finish('failed','capacity-blocked');}}
+function loadStage(index,reason){
+ if(loading||!P.canOpen(state,index))return;
+ poll();if(state.draft)finish('abandoned',reason);
+ engine=null;loading=true;previous=0;activeSeconds=0;state.currentIndex=index;save();refresh();
+ $('status').dataset.kind='';$('status').textContent='正在载入关卡…';$('attemptInfo').textContent='';
+ $('game').src='SandAround.html?test=1&sequence='+pack.stages[index].id+'&load='+uid();
+}
+$('game').addEventListener('load',()=>{
+ if(!pack)return;
+ const win=$('game').contentWindow;if(!win.sandDemo)return;
+ const stage=pack.stages[state.currentIndex];if(new URL(win.location.href).searchParams.get('sequence')!==stage.id)return;
+ try{
+  engine=win.sandDemo;engine.loadGenerated(stage.level);engine.setAuto(false);
+  const style=win.document.createElement('style');style.textContent='.levels,#boosters,#auto,#perfButton,#reset,#again,#result{display:none!important}';win.document.head.append(style);
+  P.start(state,stage,now(),uid(),engine.snapshot().build,/Mobi/.test(navigator.userAgent)?'mobile':'desktop');
+  activeSeconds=0;previous=0;loading=false;$('status').dataset.kind='';$('status').textContent='按住瓶子排沙，松开接沙。';save();refresh();updateAttemptInfo();
+ }catch(e){engine=null;loading=false;$('status').textContent='关卡未能载入，请重新尝试。';refresh();}
+});
+function frame(time){
+ requestAnimationFrame(frame);
+ if(engine&&state.draft&&!document.hidden){
+  if(previous){const delta=(time-previous)/1000;engine.scheduleFrame(delta);activeSeconds+=delta;}
+  if(time-lastCheck>=250){lastCheck=time;poll();updateAttemptInfo();}
+  if(time-lastSave>=2000){lastSave=time;save();}
+ }
+ previous=document.hidden||!engine||!state?.draft?0:time;
+}
+document.addEventListener('visibilitychange',()=>{previous=0;if(document.hidden&&engine){for(const j of engine.snapshot().jars)engine.hold(j.id,false);poll();save();}});
+addEventListener('pagehide',()=>{poll();save();});
+$('retry').addEventListener('click',()=>loadStage(state.currentIndex,'retry'));
+$('next').addEventListener('click',()=>{if(state.completed.includes(pack.stages[state.currentIndex].id)&&state.currentIndex<9)loadStage(state.currentIndex+1,'next-stage');});
+$('stages').addEventListener('change',()=>loadStage(pack.stages.findIndex(s=>s.id===$('stages').value),'stage-selected'));
+for(const id of ['pace','notes'])$(id).addEventListener('input',()=>{state.feedback={pace:$('pace').value,notes:$('notes').value};save();});
+$('download').addEventListener('click',()=>{
+ poll();save();const value=P.exportData(state,pack,now()),url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='sand-sequence-10-results.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+async function init(){
+ const response=await fetch('sequence-10-samples.json');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
+ if(pack.format!=='sand-sequence-pack-v1'||pack.stages.length!==10)throw Error('Invalid pack');
+ key='sand-sequence:'+pack.id+':'+pack.revision;state=P.create(pack,now(),uid());let resumed=false;
+ try{const raw=localStorage.getItem(key);if(raw){state=P.restore(JSON.parse(raw),pack,now());resumed=true;}}
+ catch(e){persistent=false;storageIssue='旧进度暂时无法读取，已保留原数据；本次请导出记录。';}
+ for(const stage of pack.stages){const option=document.createElement('option');option.value=stage.id;$('stages').append(option);}
+ $('pace').disabled=false;$('notes').disabled=false;
+ $('pace').value=state.feedback.pace;$('notes').value=state.feedback.notes;
+ $('storageNotice').textContent=storageIssue||(resumed?'已恢复关卡进度，当前未完成的关卡将重新开始。':'');
+ loading=false;loadStage(state.currentIndex,'initial-load');requestAnimationFrame(frame);
+}
+init().catch(()=>{$('status').textContent='暂时无法载入旅程，请刷新页面重试。';});
+</script></body></html>

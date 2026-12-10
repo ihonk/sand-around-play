@@ -1,5 +1,7 @@
 # Sand Around · 试玩
 
+[沙色之旅 · 10关连续试玩](https://ihonk.github.io/sand-around-play/sequence-play.html)
+
 [七彩交错 · 小容量2关](https://ihonk.github.io/sand-around-play/calibration-review.html?pack=multicolor2)
 
 [七彩交错 · 7管4关](https://ihonk.github.io/sand-around-play/calibration-review.html?pack=multicolor)
@@ -12,10 +14,12 @@
 
 按住管罐排沙，松手接收顶部同色沙，所有管罐单色满罐即可通关。校准页隐藏自动演示和道具，记录只保存在本页内存；离开前请导出 `sand-human-pressure.json`，不会自动上传。
 
-本仓库仅包含公开可玩的HTML、样例关卡JSON与本说明，不包含私有源码历史、研究报告或玩家记录。`index.html` 与 `SandAround.html` 为相同的自包含游戏，后者供校准页加载。无需安装依赖，保留内嵌 Three.js MIT 许可。
+本仓库仅包含公开可玩的HTML、流程所需的本地进度JavaScript、样例关卡JSON与本说明，不包含私有源码历史、研究报告或玩家记录。`index.html` 与 `SandAround.html` 为相同的自包含游戏，后者供校准页加载。无需安装依赖，保留内嵌 Three.js MIT 许可。
 
 发布方式：`main` 根目录 GitHub Pages，`.nojekyll` 禁用 Jekyll。没有性能报告回传后端。
 
 七管包 `m3-multicolor-v1`：七彩花瓣/交错彩带，两档容量共4个已独立回放验证的候选；未做真人难度校准。导出 `sand-human-multicolor.json`，记录仍仅在页内存。
 
 小容量包 `m3-multicolor-v2` 使用6500带容量，保留7管图案/每管沙量。满带暂停新增排沙，现有颜色可回收或已有落沙在途时继续运行；满带且无接收机会才失败。导出 `sand-human-multicolor-v2.json`，记录含游戏版本。旧三个包保留。
+
+10关连续试玩由3关三管热身和7关七管图案组成，保留各关原图案、容量与满带回收规则。通关后按“下一关”继续，也可重试或重玩已解锁关卡。进度和尝试记录只保存在本机浏览器，离开后未完成关卡从头开始；存储受限时页面会提示。导出`sand-sequence-10-results.json`可带走通关、失败、主动重试和中断记录，以及可选的节奏反馈，不会自动上传。关卡安排是节奏试验，不是已校准难度分级。旧六个校准包保留。
