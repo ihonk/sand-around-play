@@ -13,10 +13,10 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id),records=[];let samples=[],engine=null,current=null,previous=0,activeSeconds=0,firstTerminal=null;
-const pressurePack=new URLSearchParams(location.search).get('pack')==='pressure',pack=pressurePack?'m3-pressure-v1':'m3-exploration-v1';
+const selectedPack=new URLSearchParams(location.search).get('pack'),pressurePack=selectedPack==='pressure',multicolorPack=selectedPack==='multicolor',pack=multicolorPack?'m3-multicolor-v1':pressurePack?'m3-pressure-v1':'m3-exploration-v1';
 async function init(){
- samples=await(await fetch(pressurePack?'pressure-samples.json':'calibration-samples.json')).json();
- if(pressurePack)document.querySelector('h1').textContent='第二轮校准试玩';
+ samples=await(await fetch(multicolorPack?'multicolor-samples.json':pressurePack?'pressure-samples.json':'calibration-samples.json')).json();
+ if(pressurePack||multicolorPack)document.querySelector('h1').textContent=multicolorPack?'七彩交错试玩':'第二轮校准试玩';
  for(const sample of samples){const option=document.createElement('option');option.value=sample.slot;option.textContent=sample.slot;$('sample').append(option);}start();
 }
 function start(){engine=null;current=samples.find(s=>s.slot===$('sample').value);activeSeconds=0;firstTerminal=null;previous=0;$('outcome').value='abandoned';$('understood').value=current.level.locks?.length?'not-yet':'not-applicable';$('attempts').value='';$('notes').value='';$('notice').textContent='试玩中：'+current.slot;$('game').src='SandAround.html?test=1&manual='+current.slot;}
@@ -37,7 +37,7 @@ $('record').addEventListener('click',()=>{
  $('summary').textContent=records.map(r=>r.slot+' · '+r.firstAttempt).join('\n');$('notice').textContent='已保存在本页，共 '+records.length+' 条；请导出。';
 });
 $('download').addEventListener('click',()=>{
- const url=URL.createObjectURL(new Blob([JSON.stringify({format:'sand-manual-calibration-v1',pack,records},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=pressurePack?'sand-human-pressure.json':'sand-human-calibration.json';a.click();URL.revokeObjectURL(url);
+ const url=URL.createObjectURL(new Blob([JSON.stringify({format:'sand-manual-calibration-v1',pack,records},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=multicolorPack?'sand-human-multicolor.json':pressurePack?'sand-human-pressure.json':'sand-human-calibration.json';a.click();URL.revokeObjectURL(url);
 });
 init().catch(error=>{$('notice').textContent='载入失败：'+error.message;});requestAnimationFrame(frame);
 </script></html>
