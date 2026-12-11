@@ -1,6 +1,8 @@
 # Sand Around 公开试玩
 
-**[百幅物语 · 新100关](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=pictorial&v=pictorial-v2)**
+本次更新：手机满宽游玩、左上角关卡画册、玻璃罐道具栏（整理→反转→扩容→魔法罐）及环带沙粒横向铺展。原进度保留；具象100关已取得v17新输入与独立回放。历史关包保留，旧证据不自动升级；真人难度和手机性能待复核。
+
+**[百幅物语 · 新100关](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=pictorial&v=mobile-flow-v17)**
 
 五章各20关、100个具象题材，支持任选1～100关及查看实际沙粒拼成的完整图案。新旅程独立保存进度，前十关解锁四种免费道具；旧百关和旧旅程保留。可导出`sand-pictorial-100-results.json`，记录不会自动上传。全部关卡通过当前引擎的独立无道具回放；五档难度仍为试玩目标，关内压力和真人难度待校准。
 
@@ -24,7 +26,7 @@
 
 [普通游戏](https://ihonk.github.io/sand-around-play/) · [首轮校准 · 12关](https://ihonk.github.io/sand-around-play/calibration-review.html)
 
-当前游戏版本 `2026-12-10-boosters-v16`，固定关闭粒间推挤。第二轮样例包 `m3-pressure-v1`，5个候选均取得当前规则下的独立通关回放证据，真人难度尚待确认。
+当前游戏版本 `2026-12-11-band-spread-v17`，固定关闭粒间推挤。第二轮样例包 `m3-pressure-v1`，5个候选均取得当前规则下的独立通关回放证据，真人难度尚待确认。
 
 按住管罐排沙，松手接收顶部同色沙，所有管罐单色满罐即可通关。校准页隐藏自动演示和道具，记录只保存在本页内存；离开前请导出 `sand-human-pressure.json`，不会自动上传。
 

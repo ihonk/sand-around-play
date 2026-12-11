@@ -544,7 +544,7 @@ renderer.setClearColor(0x000000,0);
 const scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(-4.5,4.5,8,-8,.1,30);
 camera.position.set(0,0,12);camera.lookAt(0,0,0);
 const TAU=Math.PI*2, COLS=24, ROWS=96, MAX=18000, FIXED=1/60;
-const APP_BUILD="2026-12-10-boosters-v16", MAX_CATCHUP_STEPS=2, SIM_BUDGET_MS=6, MAX_BACKLOG=.25;
+const APP_BUILD="2026-12-11-band-spread-v17", MAX_CATCHUP_STEPS=2, SIM_BUDGET_MS=6, MAX_BACKLOG=.25;
 const particleCollisions=false;
 let droppedSimSeconds=0;
 const STRESS_LEVEL=3,STRESS_GRAINS=15000,MAX_JARS=17,COLLECT_RESUME_DELAY=.25,COLLECT_JUMP_DURATION=.20;
@@ -852,7 +852,7 @@ function fullBeltCanRecover(){
 function finish(win){if(status!=='playing')return;status=win?'won':'lost';releaseGameInput();cancelTool();applyControlState();jars.forEach(j=>j.held=false);releasePointer();$('resultTitle').textContent=win?'Beautifully sorted!':'传送带装满了';$('resultText').textContent=win?'所有颜色，恰好归位。':'没有管罐能接收当前颜色，试试调整排沙顺序。';$('resultSymbol').textContent=win?'✦':'↻';$('result').classList.add('show');$('again').focus({preventScroll:true});}
 function step(dt){
  if(disposed||status!=='playing')return;const motionStart=profileEnabled?performance.now():0;elapsed+=dt;fixedSteps++;if(profileEnabled)simProfile.steps++;
- const driveBlend=Math.min(1,dt*12),driftScale=2*Math.sin(.85*dt)*(.09/1.7);
+ const driveBlend=Math.min(1,dt*12),laneBlend=1-Math.exp(-dt*2.6);
  if(!isStress()&&auto&&elapsed>.8){if(!isGenerated()||!driveRecordedSolution())updateAutoplay();}
  for(const j of jars){
   if(j.locked||j.done||elapsed<j.boostUntil)j.held=false;
@@ -874,11 +874,12 @@ function step(dt){
    trackNormal(pX[i],pY[i]);const tx=ny,ty=-nx,lateral=distance;
    const targetSpeed=3.5+(.5-pSeed[i])*.25,forward=pVX[i]*tx+pVY[i]*ty;
    const speed=forward+(targetSpeed-forward)*driveBlend;
-   // Carry the current cross-track offset around bends, rather than accumulating
-   // the outward error from straight Euler steps and lagging world-space velocity.
-   // Integrate the zero-mean lateral oscillation exactly so it cannot ratchet out.
+   // Fan the narrow inlet stream across the usable band without pair collisions.
+   // A stable per-grain lane stays broad at high load; gentle settling avoids
+   // teleporting on entry. Preserve this offset through bends, without wall drift.
    const phase=pAge[i]*1.7+pSeed[i]*TAU;
-   const drift=Math.sin(phase-.85*dt)*driftScale;
+   const lane=(pSeed[i]*2-1)*(TRACK.half-pRadius[i]-.012);
+   const drift=(lane-lateral)*laneBlend+Math.sin(phase)*.012*dt;
    pX[i]+=tx*speed*dt;pY[i]+=ty*speed*dt;
    trackNormal(pX[i],pY[i]);const correction=distance-lateral-drift;
    pX[i]-=nx*correction;pY[i]-=ny*correction;

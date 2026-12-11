@@ -1,12 +1,39 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>沙色之旅 · Sand Around</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#242334"><title>沙色之旅 · Sand Around</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#202137;color:#f4f2ff;font:15px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:22px;display:grid;grid-template-columns:minmax(300px,520px) minmax(250px,1fr);gap:28px}h1{font-size:27px;margin:5px 0 10px}h2{font-size:21px;margin:10px 0}p{line-height:1.7;color:#d1cce5;margin:8px 0}header{grid-column:1/-1;display:flex;gap:20px;align-items:center;justify-content:space-between}.eyebrow{font-size:12px;color:#c0b1f7;letter-spacing:.12em}#count{white-space:nowrap;font-size:14px}progress{width:100%;height:8px;accent-color:#a18bf4}iframe{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:block;width:100%;height:min(78vh,780px);min-height:500px;border:0;border-radius:18px;background:#302c49}.panel{align-self:start;padding:10px 0}label{display:block;margin:18px 0 7px}button,select,textarea{font:inherit;color:inherit;border:1px solid #72678e;border-radius:10px;padding:12px;background:#302c49;width:100%}button{cursor:pointer;min-height:46px}button:disabled{cursor:default;opacity:.45}.actions{display:flex;gap:10px;margin:18px 0}.actions button:first-child{flex:1}.actions button:last-child{flex:1.5;background:#806bd0;border-color:#a18bf4}#status{padding:13px;border:1px solid #61557e;border-radius:12px;color:#f2eaff;min-height:52px}#status[data-kind=won]{background:#394652;border-color:#8bd2b1}#status[data-kind=failed]{background:#503447;border-color:#e1a1b0}.small{font-size:13px;color:#b8b0ce}#storageNotice{color:#f2d18d}details{margin:22px 0}summary{cursor:pointer;color:#d8c9ff}textarea{height:85px;resize:vertical}#download{background:#443862}#records{margin-top:12px;font-size:13px;color:#bcb2d4}a{color:#d2c2ff}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d8c5ff;outline-offset:3px}@media(max-width:740px){main{display:block;padding:12px}header{gap:8px;margin-bottom:12px}h1{font-size:23px}iframe{height:65vh;min-height:440px;max-height:660px}.panel{padding:12px 3px}#count{font-size:12px}.actions{position:sticky;bottom:0;background:#202137;padding:10px 0;margin:6px 0;z-index:2}.small{font-size:12px}}
 .freePicker{grid-column:1/-1}.freePicker label{margin-top:0}.freePicker{margin-bottom:12px}
-#lesson{padding:14px;border:1px solid #c8b5ff;border-radius:12px;background:#433565;margin:12px 0}#lesson button{margin:4px 0}#lesson[hidden]{display:none}</style></head>
+#lesson{padding:14px;border:1px solid #c8b5ff;border-radius:12px;background:#433565;margin:12px 0}#lesson button{margin:4px 0}#lesson[hidden]{display:none}
+/* Mobile play surface and illustrated chapter library. The engine keeps its native
+   coordinates; only its empty header/footer are cropped in the journey iframe. */
+:root{color-scheme:dark;--paper:#fff1cd;--muted:#bcb5ca;--line:#ffffff1c;--accent:#c9b4ff}
+body{background:#242334;color:var(--paper);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:520px;display:flex;flex-direction:column;gap:0;padding:0 8px calc(16px + env(safe-area-inset-bottom))}
+header{padding:12px 8px 9px;margin:0;gap:12px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:10px;letter-spacing:.16em;color:#c6b6e3}h1{font-size:19px;margin:3px 0 0;letter-spacing:.03em}#count{font-size:11px;color:var(--muted)}progress{height:4px;display:block;margin-top:6px;accent-color:var(--accent)}
+#menuButton{width:44px;flex:0 0 44px;min-height:44px;padding:0;font-size:22px;background:#ffffff09;border:1px solid #ffffff28;border-radius:12px}
+header>div:nth-child(2){flex:1}header>div:last-child{max-width:46%}
+iframe{width:100%;height:auto;aspect-ratio:1 / 1.36;min-height:0;max-height:none;border-radius:0;background:transparent}
+.panel{padding:0 8px;display:flex;flex-direction:column}.panel>.eyebrow,.panel>h2,.panel>#instruction{display:none}
+#status{order:-2;margin:0;text-align:center;padding:7px 0;border:0;min-height:30px;font-size:12px;color:#d1c5e2;background:transparent}#status[data-kind=won],#status[data-kind=failed]{border:1px solid #ffffff25;padding:12px;border-radius:12px;margin-top:8px}
+.actions{order:-1;position:static;background:none;margin:4px 0 8px;padding:0;gap:8px}.actions button{min-height:44px;padding:10px;font-size:13px;border-radius:12px;background:#ffffff08;border-color:#ffffff24}.actions button:last-child{background:var(--paper);color:#413552;border-color:var(--paper);font-weight:700}
+#attemptInfo{display:none}.panel>p.small{font-size:11px;line-height:1.7;color:#a69db5}details{margin:12px 0}summary{font-size:12px;color:#c6b6e3}#artPreview{margin:8px 0}#artPreview canvas{margin:auto;border-radius:8px}#download{font-size:12px;min-height:40px;background:#ffffff08;border-color:#ffffff24}
+#stagePicker{margin:0}#stagePicker label,#selectionHint{display:none}#stages{font-size:13px;padding:10px;margin:8px 0;background:#302b40;border-color:#ffffff25}
+#lesson{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94%,470px);z-index:8;box-shadow:0 10px 70px #100b26cc;background:#3b3053;margin:0;padding:16px}#lesson p{font-size:13px}#lesson button{min-height:44px;padding:10px}#lessonTry{background:var(--paper);color:#413552}
+#library{padding:22px 8px}#library[hidden]{display:none}#library h2{font-size:28px;letter-spacing:.04em;margin:6px 0 8px}#libraryIntro{font-size:13px;color:var(--muted)}#resume{margin:14px 0 24px;background:var(--paper);color:#413552;border:0;min-height:48px;font-weight:700}
+.chapterHeading{display:flex;align-items:baseline;justify-content:space-between;margin:24px 0 14px;padding-bottom:10px;border-bottom:1px solid #ffffff25}.chapterHeading h3{margin:0;font-size:18px;color:#e8c68b}.chapterHeading span{font-size:11px;color:var(--muted)}
+.levelGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.levelCard{width:100%;padding:9px;text-align:left;border:1px solid #ffffff20;border-radius:15px;background:#302c40;box-shadow:0 4px 0 #181724;overflow:hidden}.levelCard:active{transform:translateY(2px)}.levelCard[aria-current=true]{border-color:#ceb9ff}.levelCard:disabled{opacity:.45}.levelCard canvas{width:100%;height:auto;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;display:block;background:#222335;border-radius:8px}.cardMeta{display:flex;justify-content:space-between;margin:11px 0 7px;font-size:10px;letter-spacing:.12em;color:#b4a8c5}.cardTitle{font-size:17px;font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cardDifficulty{font-size:10px;display:inline-block;margin-top:7px;padding:3px 7px;border-radius:5px;background:#d7c0ff22;color:#ddc7ff}
+body.libraryOpen #game,body.libraryOpen .panel{display:none}body.libraryOpen header h1{font-size:19px}
+@media(min-width:741px){main{padding-top:16px}header{padding-bottom:14px}}
+@media(max-height:650px) and (orientation:landscape){main{max-width:420px}}
+
+/* Glass booster jars, illustrated in SVG so they stay crisp at phone sizes. */
+iframe{aspect-ratio:1 / 1.44}
+</style></head>
 <body><main>
-<header><div><div class="eyebrow">SAND AROUND</div><h1>沙色之旅</h1></div><div><div id="count">正在载入…</div><progress id="progress" max="10" value="0" aria-label="已完成关卡"></progress></div></header>
+<header><button id="menuButton" aria-label="打开关卡画册" title="关卡画册">☷</button><div><div class="eyebrow">SAND AROUND</div><h1>沙色之旅</h1></div><div><div id="count">正在载入…</div><progress id="progress" max="10" value="0" aria-label="已完成关卡"></progress></div></header>
+<section id="library" hidden aria-label="关卡画册"><div class="eyebrow">THE SAND COLLECTION</div><h2>每一粒沙，都是一幅画</h2><p id="libraryIntro">挑一幅喜欢的图案，开始今天的沙色之旅。</p><button id="resume">继续游玩</button><div id="chapterCards"></div></section>
 <iframe id="game" title="当前关卡"></iframe>
 <section class="panel"><div class="eyebrow" id="chapter"></div><h2 id="stageTitle">准备出发</h2><p id="instruction">按住瓶子排沙，松开接沙。</p>
 <details id="artPreview" hidden><summary>查看完整图案</summary><canvas id="joinedArt" role="img" aria-label="当前关卡实际沙粒拼图" style="display:block;max-width:100%;width:336px;image-rendering:pixelated;margin-top:12px"></canvas><p class="small">图案由所有瓶子的初始沙粒拼成。难度标记是试玩目标。</p></details>
@@ -38,10 +65,11 @@ function save(){
 }
 function refresh(){
  const stage=pack.stages[state.currentIndex],done=state.completed.includes(stage.id);
+ document.querySelector('h1').textContent=$('library').hidden?stage.title:(pictorial?'百幅物语':pack.title);document.querySelector('header .eyebrow').textContent=$('library').hidden?stage.chapter+' · '+(pictorial?stage.targetDifficulty:'沙色之旅'):'SAND AROUND';
  $('count').textContent=`第 ${stage.number} / ${pack.stages.length} 关 · 已完成 ${state.completed.length} 关`;$('progress').value=state.completed.length;
  $('chapter').textContent=stage.chapter+(pictorial?' · '+stage.targetDifficulty:hundred&&stage.targetDifficulty==='ultra'?' · 超难挑战':'');$('stageTitle').textContent=stage.title;$('instruction').textContent=stage.instruction;
  $('stages').value=stage.id;for(const option of $('stages').options){const s=pack.stages.find(s=>s.id===option.value);option.disabled=!P.canOpen(state,s.number-1);option.textContent=`${String(s.number).padStart(2,'0')} · ${s.title}${pictorial?' · '+s.targetDifficulty:hundred&&s.targetDifficulty==='ultra'?' · 超难':''}${state.completed.includes(s.id)?' ✓':''}`;}
- $('stages').disabled=loading;$('retry').disabled=loading;$('download').disabled=false;
+ $('stages').disabled=loading;updateLibraryMarks();$('retry').disabled=loading;$('download').disabled=false;
  $('next').disabled=loading||(!state.freeSelection&&!done)||stage.number===pack.stages.length;$('next').textContent=pictorial&&stage.number===pack.stages.length&&!done?'最后一关':stage.number===pack.stages.length&&done?(state.completed.length===pack.stages.length?`已完成全部 ${pack.stages.length} 关`:'本关已完成'):freeJourney&&stage.number%chapterSize===0?(pictorial?'进入下一章':'进入下一段'):'下一关';
  $('records').textContent=`已保存 ${state.records.length} 次尝试记录${state.draft?'，本次进行中':''}。`;
 }
@@ -54,7 +82,7 @@ function finish(result,reason){
  if(freeJourney&&result==='won'&&state.currentIndex<99&&(state.currentIndex+1)%chapterSize===0&&pack.stages.slice(state.currentIndex-chapterSize+1,state.currentIndex+1).every(s=>state.completed.includes(s.id)))$('status').textContent=`第 ${(state.currentIndex+1)/chapterSize} ${pictorial?'章':'段'}已完成。准备好就继续。`;
  save();refresh();
 }
-function poll(){if(engine&&state.draft){const s=engine.snapshot();if(s.status==='won')finish('won','completed');else if(s.status==='lost')finish('failed','capacity-blocked');}}
+function poll(){if(engine&&state.draft){const s=engine.snapshot();if(s.status==='won')finish('won','completed');else if(s.status==='lost')finish('failed','capacity-blocked');else $('status').textContent=$('game').contentWindow.document.getElementById('hintText').textContent;}}
 function loadStage(index,reason){
  if(loading||!P.canOpen(state,index))return;
  poll();if(state.draft)finish('abandoned',reason);
@@ -70,12 +98,13 @@ $('game').addEventListener('load',()=>{
  const stage=pack.stages[state.currentIndex];if(new URL(win.location.href).searchParams.get('sequence')!==stage.id)return;
  try{
   engine=win.sandDemo;engine.loadGenerated(stage.level);engine.setAuto(false);
-  const style=win.document.createElement('style');style.textContent='.levels,'+(boosters?'':'#boosters,')+'#auto,#perfButton,#reset,#again,#result{display:none!important} .coachTarget{outline:3px solid #fff3a2!important;outline-offset:2px}';win.document.head.append(style);
+  const style=win.document.createElement('style');style.textContent='.levels,'+(boosters?'':'#boosters,')+'#auto,#perfButton,#reset,#again,#result{display:none!important} .coachTarget{outline:3px solid #fff3a2!important;outline-offset:2px}';style.textContent+=`html,body{background:transparent!important;display:block!important}#stage{position:absolute!important;left:0!important;top:-30vw!important;width:100vw!important;height:177.7778vw!important;max-width:none!important;max-height:none!important;background:radial-gradient(ellipse at 50% 35%,#514969 0%,#302b43 65%,#242334 100%)!important;box-shadow:none!important}.topbar,.footnote,#hint,.controls{display:none!important}#capacity{top:18.05%;left:32%;width:36%}#boosters{top:80%;left:2%;width:96%;gap:8px}#boosters button{height:48px;min-height:48px;font-size:12px;border-radius:12px;background:linear-gradient(#6e5c91,#4a3d69);border:1px solid #cbb8ea66;box-shadow:0 3px 0 #171427}#boosters button:disabled{opacity:.55}#boosters button[data-unlock]{font-size:11px;line-height:1.5}#boosters button[data-unlock] span{display:none}#boosters button[data-unlock]::after{content:attr(data-unlock)"解锁";display:block;font-size:9px}#magicSlots{top:73.5%;height:5%;left:19%;width:62%}.magicSlot{font-size:11px}#boosters button[aria-pressed=true]{background:#fff1cd;color:#413552}`;win.document.head.append(style);
+  styleBoosterJars(win);
   P.start(state,stage,now(),uid(),engine.snapshot().build,/Mobi/.test(navigator.userAgent)?'mobile':'desktop');
   if(boosters){
    lessonTool=B.enter(state,stage);engine.configureBoosters(B.unlocked(state));
    win.addEventListener('sand-booster-used',event=>{if(B.used(state,event.detail)){save();$('lesson').hidden=true;win.document.querySelectorAll('.coachTarget').forEach(el=>el.classList.remove('coachTarget'));}});
-   for(const button of win.document.querySelectorAll('[data-tool]')){const tool=button.dataset.tool;if(!B.unlocked(state).includes(tool))button.title=`第 ${B.schedule[tool]} 关解锁`;}
+   for(const button of win.document.querySelectorAll('[data-tool]')){const tool=button.dataset.tool;if(!B.unlocked(state).includes(tool)){button.title=`第 ${B.schedule[tool]} 关解锁`;button.dataset.unlock=`第${B.schedule[tool]}关`;}}
    if(lessonTool){const lesson=B.lessons[lessonTool];$('lessonTitle').textContent='新道具 · '+lesson.name;$('lessonText').textContent=lesson.text+' 所有道具在本 Demo 免费，也可以不用。';$('lesson').hidden=false;win.document.querySelector(`[data-tool=${lessonTool}]`).classList.add('coachTarget');}
   }else engine.configureBoosters([]);
   activeSeconds=0;previous=0;loading=false;$('status').dataset.kind='';$('status').textContent='按住瓶子排沙，松开接沙。';save();refresh();updateAttemptInfo();
@@ -83,12 +112,12 @@ $('game').addEventListener('load',()=>{
 });
 function frame(time){
  requestAnimationFrame(frame);
- if(engine&&state.draft&&!document.hidden){
+ if(engine&&state.draft&&!document.hidden&&$('library').hidden){
   if(previous){const delta=(time-previous)/1000;engine.scheduleFrame(delta);activeSeconds+=delta;}
   if(time-lastCheck>=250){lastCheck=time;poll();updateAttemptInfo();}
   if(time-lastSave>=2000){lastSave=time;save();}
  }
- previous=document.hidden||!engine||!state?.draft?0:time;
+ previous=document.hidden||!$('library').hidden||!engine||!state?.draft?0:time;
 }
 document.addEventListener('visibilitychange',()=>{previous=0;if(document.hidden&&engine){for(const j of engine.snapshot().jars)engine.hold(j.id,false);poll();save();}});
 addEventListener('pagehide',()=>{poll();save();});
@@ -101,16 +130,86 @@ $('lessonTry').addEventListener('click',()=>{
 });
 $('retry').addEventListener('click',()=>loadStage(state.currentIndex,'retry'));
 $('next').addEventListener('click',()=>{if((state.freeSelection||state.completed.includes(pack.stages[state.currentIndex].id))&&state.currentIndex<pack.stages.length-1)loadStage(state.currentIndex+1,'next-stage');});
-$('stages').addEventListener('change',()=>loadStage(pack.stages.findIndex(s=>s.id===$('stages').value),'stage-selected'));
+$('stages').addEventListener('change',()=>{loadStage(pack.stages.findIndex(s=>s.id===$('stages').value),'stage-selected');showLibrary(false);});
 for(const id of ['pace','notes'])$(id).addEventListener('input',()=>{state.feedback={pace:$('pace').value,notes:$('notes').value};save();});
 $('download').addEventListener('click',()=>{
  poll();save();const value=P.exportData(state,pack,now()),url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download=pictorial?'sand-pictorial-100-results.json':hundred?'sand-sequence-100-results.json':boosters?'sand-sequence-boosters-results.json':interleave?'sand-sequence-interleave-results.json':new URLSearchParams(location.search).get('pack')==='diverse'?'sand-sequence-5-results.json':'sand-sequence-10-results.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
+
+
+function styleBoosterJars(win){
+ const doc=win.document,bar=doc.getElementById('boosters');
+ // Swap presentation order only; unlock chapters and tool identities stay intact.
+ bar.prepend(bar.querySelector('[data-tool=organize]'));
+ const pictures={
+ organize:'<path d="M19 56h42v13H19z" fill="#ffd637"/><path d="M19 43h42v13H19z" fill="#27d9f0"/><path d="M21 32h38v11H21z" fill="#b66bfa"/>',
+ reverse:'<path d="M23 34v28m-8-7 8 9 8-9" fill="none" stroke="#124aa0" stroke-width="10" stroke-linejoin="round"/><path d="M23 32v28m-8-7 8 9 8-9" fill="none" stroke="url(#IDblue)" stroke-width="8" stroke-linejoin="round"/><path d="M51 63V34m-8 7 8-9 8 9" fill="none" stroke="#c28114" stroke-width="10" stroke-linejoin="round"/><path d="M51 61V32m-8 7 8-9 8 9" fill="none" stroke="url(#IDgold)" stroke-width="8" stroke-linejoin="round"/>',
+ capacity:'<path d="M36 31h9v13h13v10H45v14H35V54H22V44h13V31z" fill="#b8770d" transform="translate(0 2)"/><path d="M36 30h9v13h13v10H45v14H35V53H22V43h13V30z" fill="url(#IDgold)" stroke="#fff1a4" stroke-width="1.5" stroke-linejoin="round"/>',
+ magic:'<path d="M29 43h22l6 24H23z" fill="#1fcfe3" stroke="#ffe263" stroke-width="4" stroke-linejoin="round"/><path d="M40 25v26m-9-17 9-10 9 10" fill="none" stroke="url(#IDgold)" stroke-width="7" stroke-linejoin="round"/><path d="m30 57 3-4 3 4-3 4zm17 0 2-3 2 3-2 3z" fill="#d6ffff"/>'
+ };
+ const names={organize:'整理',reverse:'反转',capacity:'扩容',magic:'魔法罐'};
+ for(const button of bar.querySelectorAll('[data-tool]')){
+  const tool=button.dataset.tool,id='booster-'+tool+'-';
+  const art=`<svg class="boosterArt" viewBox="0 0 80 88" aria-hidden="true"><defs>
+  <linearGradient id="IDglass" x1="0" x2="1"><stop stop-color="#8f9be7" stop-opacity=".55"/><stop offset=".18" stop-color="#f1ffff" stop-opacity=".85"/><stop offset=".33" stop-color="#c5dafa" stop-opacity=".12"/><stop offset=".7" stop-color="#b7b9f6" stop-opacity=".22"/><stop offset=".91" stop-color="#f5ffff" stop-opacity=".8"/><stop offset="1" stop-color="#5e6bb4" stop-opacity=".5"/></linearGradient>
+  <linearGradient id="IDgold" x2=".2" y2="1"><stop stop-color="#fff59b"/><stop offset=".4" stop-color="#ffdf32"/><stop offset="1" stop-color="#f0ac0e"/></linearGradient>
+  <linearGradient id="IDblue" x2=".2" y2="1"><stop stop-color="#d6ffff"/><stop offset=".45" stop-color="#69e4ff"/><stop offset="1" stop-color="#29a3f2"/></linearGradient>
+  <clipPath id="IDinside"><path d="M23 19c1 8-9 12-9 25v16q0 15 15 15h22q15 0 15-15V44c0-13-10-17-9-25z"/></clipPath></defs>
+  <ellipse cx="40" cy="79" rx="29" ry="5" fill="#1a0b4b" opacity=".4"/>
+  <path d="M22 18c2 10-10 14-10 28v15q0 17 17 17h22q17 0 17-17V46c0-14-12-18-10-28z" fill="url(#IDglass)" stroke="#c7d3ff" stroke-width="2.2"/>
+  <g clip-path="url(#IDinside)">${pictures[tool]}</g>
+  <path d="M22 28c-6 7-7 18-6 29m4 9 2 4" fill="none" stroke="#fff" stroke-width="3.5" opacity=".85" stroke-linecap="round"/>
+  <path d="M61 31c4 8 4 13 4 22" fill="none" stroke="#d9f4ff" stroke-width="2" opacity=".65" stroke-linecap="round"/>
+  <ellipse cx="40" cy="18" rx="20" ry="5" fill="#9da7ee" fill-opacity=".35" stroke="#f1f4ff" stroke-width="2"/><ellipse cx="40" cy="15" rx="21" ry="5" fill="#504474" fill-opacity=".55" stroke="#e2e7ff" stroke-width="2"/><path d="M24 14q16-5 32 0" fill="none" stroke="#fff" stroke-width="1.4"/>
+  <path d="M24 73q16 5 32 0" fill="none" stroke="#eef6ff" stroke-width="1.8" opacity=".75"/></svg>`.replaceAll('ID',id);
+  const label=doc.createElement('span');label.className='boosterLabel';
+  label.textContent=names[tool];if(tool==='capacity'){label.append(' ');label.append(doc.getElementById('capacityUses'));}
+  button.replaceChildren();button.insertAdjacentHTML('beforeend',art);button.append(label);
+  const badge=doc.createElement('span');badge.className='boosterBadge';badge.setAttribute('aria-hidden','true');badge.textContent='+';button.append(badge);
+  button.setAttribute('aria-label',names[tool]);
+ }
+ const style=doc.createElement('style');style.textContent=`
+ #boosters{top:80%;left:3%;width:94%;gap:5px;isolation:isolate;align-items:flex-start}
+ #boosters::before{content:"";position:absolute;left:-1%;right:-1%;top:46px;height:31px;z-index:-1;border-radius:14px 14px 20px 20px;background:linear-gradient(#a044e5,#6b1bb6 40%,#5d15a3);border:1px solid #c982ff88;box-shadow:inset 0 3px 4px #edb7ff70,0 4px 0 #28124d,0 7px 12px #100b303d}
+ #boosters button,#boosters button[data-unlock]{height:88px;min-height:88px;padding:0;background:transparent;border:0;box-shadow:none;border-radius:14px;font-size:11px;line-height:1;position:relative;overflow:visible;transition:transform .15s,filter .15s}
+ .boosterArt{display:block;width:100%;height:74px;overflow:visible;filter:drop-shadow(0 2px 1px #13072d66);transition:filter .15s}
+ .boosterLabel{display:block;color:#f9edff;font-size:11px;line-height:14px;font-weight:600;text-shadow:0 1px 3px #1a0a3c;white-space:nowrap}
+ #boosters button[data-unlock] .boosterLabel{display:block}#boosters button[data-unlock] .boosterLabel span{display:inline}
+ .boosterBadge{position:absolute;right:0;top:53px;width:21px;height:21px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(#8cf55d,#15c827 60%,#079923);color:white;border:1.5px solid #d1ff9b;box-shadow:0 2px 0 #07571d,0 2px 4px #150a3e70;font-size:22px;font-weight:800;line-height:1;text-shadow:0 1px #078824}
+ #boosters button:active:not(:disabled){transform:translateY(2px)}
+ #boosters button[aria-pressed=true]{background:radial-gradient(ellipse at 50% 45%,#ffe67f4a,transparent 70%);color:inherit}
+ #boosters button[aria-pressed=true] .boosterArt{filter:drop-shadow(0 0 4px #ffe876) drop-shadow(0 2px 1px #261047)}
+ #boosters button[aria-pressed=true] .boosterLabel{color:#fff1a5}
+ #boosters button:disabled{opacity:1}#boosters button:disabled .boosterArt{filter:grayscale(.3) brightness(.88);opacity:.9}#boosters button:disabled .boosterBadge{display:none}
+ #boosters button[data-unlock]::after{content:attr(data-unlock);display:block;position:absolute;top:55px;left:50%;transform:translateX(-50%);padding:3px 5px;border-radius:6px;border:1px solid #bdafd877;background:#3b3158;color:#e2d4f1;font-size:9px;white-space:nowrap}
+ #boosters button:focus-visible{outline:2px solid #fff1a5;outline-offset:0}
+ `;doc.head.append(style);
+}
+
+function drawLevel(canvas,level){
+ canvas.width=level.jars.length*level.cols;canvas.height=level.rows;const ctx=canvas.getContext('2d');
+ for(let j=0;j<level.jars.length;j++)for(let r=0;r<level.rows;r++)for(let c=0;c<level.cols;c++){ctx.fillStyle=level.palette?.[level.jars[j][r*level.cols+c]]||['#fffddd','#00e9cc','#008bdc','#52ee10','#df152a','#922d26'][level.jars[j][r*level.cols+c]];ctx.fillRect(j*level.cols+c,level.rows-1-r,1,1);}
+}
+function buildLibrary(){
+ let grid;for(const stage of pack.stages){if(!grid||(stage.number-1)%chapterSize===0){const heading=document.createElement('div');heading.className='chapterHeading';const title=document.createElement('h3');title.textContent=stage.chapter;const range=document.createElement('span');range.textContent=stage.number+' — '+Math.min(stage.number+chapterSize-1,pack.stages.length);heading.append(title,range);grid=document.createElement('div');grid.className='levelGrid';$('chapterCards').append(heading,grid);}
+ const card=document.createElement('button');card.className='levelCard';card.dataset.index=stage.number-1;
+ const art=document.createElement('canvas');art.setAttribute('aria-label',stage.title+' · 实际初始沙格');drawLevel(art,stage.level);
+ const meta=document.createElement('span');meta.className='cardMeta';meta.innerHTML='<span>NO. '+String(stage.number).padStart(2,'0')+'</span><span class="cardCompletion"></span>';
+ const title=document.createElement('span');title.className='cardTitle';title.textContent=stage.title;const difficulty=document.createElement('span');difficulty.className='cardDifficulty';difficulty.textContent=stage.targetDifficulty||'沙色之旅';card.append(art,meta,title,difficulty);card.addEventListener('click',()=>{if(loading)return;if(state.currentIndex!==stage.number-1)loadStage(stage.number-1,'stage-selected');showLibrary(false);});grid.append(card);}
+ updateLibraryMarks();
+}
+function updateLibraryMarks(){if(!state||!pack)return;for(const card of document.querySelectorAll('.levelCard')){const i=Number(card.dataset.index);card.disabled=loading||!P.canOpen(state,i);card.setAttribute('aria-current',String(i===state.currentIndex));card.querySelector('.cardCompletion').textContent=state.completed.includes(pack.stages[i].id)?'✓ 已完成':P.canOpen(state,i)?'':'未解锁';}$('resume').textContent='继续第 '+(state.currentIndex+1)+' 关 · '+pack.stages[state.currentIndex].title;}
+function showLibrary(open){
+ if(engine){for(const j of engine.snapshot().jars)engine.hold(j.id,false);poll();save();}previous=0;
+ $('library').hidden=!open;document.body.classList.toggle('libraryOpen',open);$('menuButton').textContent=open?'‹':'☷';$('menuButton').setAttribute('aria-label',open?'返回游戏':'打开关卡画册');refresh();window.scrollTo(0,0);
+}
+$('menuButton').addEventListener('click',()=>{if(pack&&state)showLibrary($('library').hidden);});$('resume').addEventListener('click',()=>showLibrary(false));
+
 async function init(){
  const response=await fetch(pictorial?'sequence-pictorial-samples.json?v=pictorial-v2':hundred?'sequence-100-samples.json?v=hundred-v1':boosters?'sequence-boosters-samples.json?v=boosters-v16':interleave?'sequence-interleave-samples.json?v=interleave-v1':new URLSearchParams(location.search).get('pack')==='diverse'?'sequence-5-samples.json?v=diverse-v1':'sequence-10-samples.json?v=touch-row-v15');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
  if(pack.format!=='sand-sequence-pack-v1'||pack.stages.length!==(freeJourney?100:interleave?3:new URLSearchParams(location.search).get('pack')==='diverse'?5:10))throw Error('Invalid pack');
  pack.freeSelection=freeJourney;
- if(freeJourney){$('game').before($('stagePicker'));$('stagePicker').classList.add('freePicker');$('stagePickerLabel').textContent='手动选择关卡 · 1—100';$('selectionHint').hidden=false;}
+ if(freeJourney){$('resume').after($('stagePicker'));$('stagePicker').classList.add('freePicker');$('stagePickerLabel').textContent='手动选择关卡 · 1—100';$('selectionHint').hidden=false;}
  $('progress').max=pack.stages.length;$('progress').setAttribute('aria-label','已完成关卡');document.querySelector('h1').textContent=pictorial?'百幅物语':pack.title;
  key='sand-sequence:'+pack.id+':'+pack.revision;state=P.create(pack,now(),uid());let resumed=false;
  try{const raw=localStorage.getItem(key);if(raw){state=P.restore(JSON.parse(raw),pack,now());resumed=true;}
@@ -123,7 +222,7 @@ async function init(){
  $('pace').disabled=false;$('notes').disabled=false;
  $('pace').value=state.feedback.pace;$('notes').value=state.feedback.notes;
  $('storageNotice').textContent=storageIssue||(resumed?'已恢复关卡进度，当前未完成的关卡将重新开始。':'');
- loading=false;loadStage(state.currentIndex,'initial-load');requestAnimationFrame(frame);
+ buildLibrary();loading=false;loadStage(state.currentIndex,'initial-load');requestAnimationFrame(frame);
 }
 init().catch(()=>{$('status').textContent='暂时无法载入旅程，请刷新页面重试。';});
 </script></body></html>
