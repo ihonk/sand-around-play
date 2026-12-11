@@ -32,7 +32,7 @@
   return state.draft;
  }
  function checkpoint(state,seconds){if(state.draft)state.draft.activeSeconds=Math.round(seconds*10)/10;}
- function exportData(state,pack,now){return {format:'sand-sequence-results-v1',pack:pack.id,packRevision:pack.revision,sessionId:state.sessionId,startedAt:state.startedAt,exportedAt:now,currentStage:state.currentIndex+1,completedStages:state.completed.slice(),records:state.records.slice(),inProgress:state.draft,migrations:state.migrations||[],feedback:{...state.feedback},stageResults:pack.stages.map(s=>{
+ function exportData(state,pack,now){return {format:'sand-sequence-results-v1',pack:pack.id,packRevision:pack.revision,sessionId:state.sessionId,startedAt:state.startedAt,exportedAt:now,currentStage:state.currentIndex+1,completedStages:state.completed.slice(),records:state.records.slice(),inProgress:state.draft,migrations:state.migrations||[],...(state.boosterJourney?{boosterJourney:JSON.parse(JSON.stringify(state.boosterJourney))}:{}),feedback:{...state.feedback},stageResults:pack.stages.map(s=>{
   const records=state.records.filter(r=>r.stageId===s.id),win=records.find(r=>r.result==='won');
   return {stageId:s.id,levelId:s.level.id,sourceSlot:s.sourceSlot,firstResult:records[0]?.result??null,attemptsToFirstWin:win?.attemptIndex??null,finishedAttempts:records.length};
  }),method:'Foreground wall time, polled terminal status; local stage progress only, unfinished board restarts after leaving; no performance or human-input replay claim'};}

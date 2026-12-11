@@ -1,3 +1,9 @@
+# Sand Around 公开试玩
+
+**[道具之旅 · 新10关](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=boosters&v=boosters-v16)**
+
+第3/5/7/9关依次解锁反转、整理、扩容、魔法罐；教学可跳过，道具免费，十关均保留无道具通路。魔法罐暂存一种颜色，按住送回传送带。新旅程独立保存进度，旧旅程与旧存档保留；导出`sand-sequence-boosters-results.json`包含实际道具使用，记录不会自动上传。程序验证通过，真人教学节奏与手机性能仍待复核。
+
 # Sand Around · 试玩
 
 [沙色之旅 · 10关连续试玩](https://ihonk.github.io/sand-around-play/sequence-play.html)
@@ -10,7 +16,7 @@
 
 [普通游戏](https://ihonk.github.io/sand-around-play/) · [首轮校准 · 12关](https://ihonk.github.io/sand-around-play/calibration-review.html)
 
-当前游戏版本 `2026-12-10-touch-row-v15`，固定关闭粒间推挤。第二轮样例包 `m3-pressure-v1`，5个候选均取得当前规则下的独立通关回放证据，真人难度尚待确认。
+当前游戏版本 `2026-12-10-boosters-v16`，固定关闭粒间推挤。第二轮样例包 `m3-pressure-v1`，5个候选均取得当前规则下的独立通关回放证据，真人难度尚待确认。
 
 按住管罐排沙，松手接收顶部同色沙，所有管罐单色满罐即可通关。校准页隐藏自动演示和道具，记录只保存在本页内存；离开前请导出 `sand-human-pressure.json`，不会自动上传。
 

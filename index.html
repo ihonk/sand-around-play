@@ -78,7 +78,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 #stage.stress #auto{display:none}
 #stage.stress #reset{width:40%;padding:0}
 #boosters{position:absolute;top:81.5%;left:7%;width:86%;display:flex;gap:8px}
-#boosters button{flex:1;min-height:0;height:min(4.3dvh,7.64vw,41.28px);border-radius:13px;background:linear-gradient(#a797ef,#7764ce);border:1px solid #d8ccff80;font-size:12px;box-shadow:0 3px 0 #4d3e9a}
+#stage.hasMagic #hint{top:78%} #stage.hasMagic #subHint{display:none} #stage.hasMagic #hint strong{font-size:min(12px,2.4vw,2.3dvh);letter-spacing:0}
+#magicSlots{position:absolute;top:73%;left:21%;width:58%;height:4%;display:flex;justify-content:center;gap:8px} #magicSlots:empty{display:none} .magicSlot{position:relative;overflow:hidden;width:30%;height:100%;border:2px solid #d8ccff;border-radius:9px 9px 18px 18px;background:#5d4a88;color:white;font-size:min(11px,2.3dvh);touch-action:none} .magicSlot::before{content:"";position:absolute;inset:0;top:calc(100% - var(--fill,0%));background:var(--sand,#fffddd);opacity:.6;pointer-events:none} .magicSlot span{position:relative;pointer-events:none}
+#boosters button{flex:1;min-width:0;min-height:0;height:min(4.3dvh,7.64vw,41.28px);border-radius:13px;background:linear-gradient(#a797ef,#7764ce);border:1px solid #d8ccff80;font-size:min(12px,2.4vw,2.3dvh);padding:0 2px;white-space:nowrap;box-shadow:0 3px 0 #4d3e9a}
 #boosters button[aria-pressed=true]{background:linear-gradient(#fff3bb,#eccb6c);color:#634e25}
 #boosters button:disabled{opacity:.4;cursor:default}
 #stage.toolSelected .jarHit{border:2px dashed #ffe6a3;background:#fff0a508}
@@ -110,7 +112,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
  <div id="capacity" role="meter" aria-label="传送带占用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="meter"><div id="meterFill"></div><div class="ticks"></div><span id="percentage">0%</span></div></div>
  <div id="jarTargets"></div>
  <div id="hint"><strong id="hintText" role="status" aria-live="polite">按住管罐，让沙子流动</strong><small id="subHint">腾出空间，等待同色沙粒归位</small></div>
- <div id="boosters" role="group" aria-label="道具"><button data-tool="reverse" aria-pressed="false">↕ 反转</button><button data-tool="organize" aria-pressed="false">▤ 整理</button><button data-tool="capacity">＋ 扩容 <span id="capacityUses">0/5</span></button></div>
+ <div id="magicSlots" role="group" aria-label="按住魔法罐送回传送带"></div>
+ <div id="boosters" role="group" aria-label="道具"><button data-tool="reverse" aria-pressed="false">↕ 反转</button><button data-tool="organize" aria-pressed="false">▤ 整理</button><button data-tool="capacity">＋ 扩容 <span id="capacityUses">0/5</span></button><button data-tool="magic">✧ 魔法罐</button></div>
  <div class="controls"><button id="auto" aria-pressed="true">Ⅱ 暂停演示</button><button id="reset" aria-label="重新开始当前图案">↻ 重新开始</button></div>
  <button id="perfButton">性能测试 · 60秒</button>
  <div id="perfLive" role="status" aria-live="polite"></div>
@@ -541,7 +544,7 @@ renderer.setClearColor(0x000000,0);
 const scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(-4.5,4.5,8,-8,.1,30);
 camera.position.set(0,0,12);camera.lookAt(0,0,0);
 const TAU=Math.PI*2, COLS=24, ROWS=96, MAX=18000, FIXED=1/60;
-const APP_BUILD="2026-12-10-touch-row-v15", MAX_CATCHUP_STEPS=2, SIM_BUDGET_MS=6, MAX_BACKLOG=.25;
+const APP_BUILD="2026-12-10-boosters-v16", MAX_CATCHUP_STEPS=2, SIM_BUDGET_MS=6, MAX_BACKLOG=.25;
 const particleCollisions=false;
 let droppedSimSeconds=0;
 const STRESS_LEVEL=3,STRESS_GRAINS=15000,MAX_JARS=17,COLLECT_RESUME_DELAY=.25,COLLECT_JUMP_DURATION=.20;
@@ -561,6 +564,35 @@ const levelNames=['爱心 · 三罐','花朵 · 三罐','圆环 · 四罐','上�
 let level=0, jars=[], cap=4400, rng=15254, elapsed=0, auto=true, paused=false, status='playing', disposed=false;
 let pointerJar=-1, pointerId=null, accumulator=0, last=0, hudClock=0, autoDrain=-1, autoDrainAll=false, winAt=0;
 let selectedTool=null,capacityUses=0,baseCapacity=4400;
+const BOOSTER_TYPES=['reverse','organize','capacity','magic'];
+let availableBoosters=new Set(BOOSTER_TYPES),boosterEvents=[],magicJars=[],magicHeld=-1;
+const MAGIC_LAP=4*(TRACK.hw-TRACK.r)+4*(TRACK.hh-TRACK.r)+TAU*TRACK.r;
+function boosterAllowed(tool){return BOOSTER_TYPES.includes(tool)&&availableBoosters.has(tool);}
+function recordBooster(tool,jar=null){const event={tool,jar,step:fixedSteps,elapsed};boosterEvents.push(event);window.dispatchEvent(new CustomEvent('sand-booster-used',{detail:{...event}}));}
+function configureBoosters(types){availableBoosters=new Set(types.filter(t=>BOOSTER_TYPES.includes(t)));cancelTool();releaseGameInput();applyControlState();}
+function magicCanCollect(m,color){return !m.held&&elapsed>=m.resumeAt&&m.stored<COLS*ROWS&&(m.color<0||m.color===color);}
+function spawnMagicJar(){
+ if(magicJars.length>=3)return false;
+ const m={id:magicJars.length,x:(magicJars.length-1)*1.5,color:-1,stored:0,held:false,wasHeld:false,resumeAt:0,emitAccum:0};
+ const button=document.createElement('button');button.className='magicSlot';button.dataset.magic=String(m.id);button.innerHTML='<span></span>';m.button=button;
+ button.addEventListener('pointerdown',e=>{if(e.button!==0||pointerId!==null)return;e.preventDefault();releaseGameInput();setAuto(false);pointerId=e.pointerId;magicHeld=m.id;button.setPointerCapture(e.pointerId);m.held=true;});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,releasePointer);
+ button.addEventListener('keydown',e=>{if(['Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat){releaseGameInput();m.held=true;magicHeld=m.id;}}});
+ button.addEventListener('keyup',e=>{if(['Space','Enter'].includes(e.code)){e.preventDefault();releaseGameInput();}});button.addEventListener('blur',()=>{m.held=false;});
+ magicJars.push(m);$('magicSlots').append(button);return true;
+}
+function stepMagic(dt){
+ for(const m of magicJars){
+  if(m.wasHeld&&!m.held)m.resumeAt=elapsed+COLLECT_RESUME_DELAY;
+  if(m.held){m.emitAccum+=dt*COLS*19;let budget=Math.min(Math.floor(m.emitAccum),m.stored,cap-count);m.emitAccum-=Math.floor(m.emitAccum);
+   while(budget-->0){const i=spawn(m.x,TRACK.cy-TRACK.hh,m.color);pState[i]=0;pVX[i]=-3.5;pVY[i]=0;pMagicTravel[i]=0;confine(i);m.stored--;}
+   if(!m.stored)m.color=-1;
+  }else m.emitAccum=0;
+  m.wasHeld=m.held;
+ }
+}
+function updateMagicUi(){stage.classList.toggle('hasMagic',magicJars.length>0);for(const m of magicJars){const pct=Math.round(100*m.stored/(COLS*ROWS));m.button.style.setProperty('--fill',pct+'%');m.button.style.setProperty('--sand',m.color<0?'#fffddd':'#'+PALETTE[m.color].getHexString());m.button.firstElementChild.textContent=`✧ ${pct}%`;m.button.title='按住送回传送带';m.button.setAttribute('aria-label',`魔法罐 ${m.id+1}，${m.color<0?'空':COLOR_NAMES[m.color]}，${pct}%，按住送回传送带`);m.button.disabled=status!=='playing';}}
+
 const BOOSTER_BLOCK=.5,REVERSE_COLLECT_STOP=1,CAPACITY_RATE=.10;
 let profileEnabled=false;
 let simProfile={motionMs:0,gridMs:0,neighborsMs:0,confineMs:0,steps:0,candidatePairs:0};
@@ -615,7 +647,8 @@ const pathPoints=rectShape(TRACK.hw*2,TRACK.hh*2,TRACK.r).getSpacedPoints(1024);
 function pathAt(t){t=((t%1)+1)%1;const p=pathPoints[Math.floor(t*1024)];return [p.x,p.y+TRACK.cy];}
 // Dense typed arrays and one draw call per sand population.
 const pX=new Float32Array(MAX),pY=new Float32Array(MAX),pVX=new Float32Array(MAX),pVY=new Float32Array(MAX),pSeed=new Float32Array(MAX),pRadius=new Float32Array(MAX),pColor=new Uint8Array(MAX),pState=new Uint8Array(MAX),pAge=new Float32Array(MAX),pDest=new Int8Array(MAX),pCell=new Int32Array(MAX),pFromX=new Float32Array(MAX),pFromY=new Float32Array(MAX),pToX=new Float32Array(MAX),pToY=new Float32Array(MAX),pDuration=new Float32Array(MAX);
-const arrays=[pX,pY,pVX,pVY,pSeed,pRadius,pColor,pState,pAge,pDest,pCell,pFromX,pFromY,pToX,pToY,pDuration];let count=0;
+const pMagicTravel=new Float32Array(MAX);
+const arrays=[pMagicTravel,pX,pY,pVX,pVY,pSeed,pRadius,pColor,pState,pAge,pDest,pCell,pFromX,pFromY,pToX,pToY,pDuration];let count=0;
 const particlePos=new Float32Array(MAX*3),particleColors=new Float32Array(MAX*3),particleSizes=new Float32Array(MAX),particleSeeds=new Float32Array(MAX);
 const boardPos=new Float32Array(COLS*ROWS*MAX_JARS*3),boardColors=new Float32Array(COLS*ROWS*MAX_JARS*3),boardSizes=new Float32Array(COLS*ROWS*MAX_JARS),boardSeeds=new Float32Array(COLS*ROWS*MAX_JARS);
 const grainVertex=`attribute float aSize;attribute float aSeed;varying vec3 vColor;varying float vSeed;uniform float uScale;void main(){vColor=color;vSeed=aSeed;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=aSize*uScale;}`;
@@ -659,10 +692,10 @@ function updateModeUi(){
 }
 function applyControlState(measuring=false){
  if(measuring)cancelTool();
- document.querySelectorAll("[data-tool]").forEach(e=>e.disabled=measuring||isStress()||status!=="playing"||(e.dataset.tool==="capacity"&&capacityUses>=5));
+ document.querySelectorAll("[data-tool]").forEach(e=>e.disabled=measuring||isStress()||status!=="playing"||!boosterAllowed(e.dataset.tool)||(e.dataset.tool==="capacity"&&capacityUses>=5)||(e.dataset.tool==="magic"&&magicJars.length>=3));
  document.querySelectorAll('.levels button,.controls button,.jarHit').forEach(e=>e.disabled=measuring||(isStress()&&(e.id==='auto'||e.classList.contains('jarHit'))));
 }
-function setAuto(value){if(auto!==!!value){jars.forEach(j=>j.held=false);autoDrain=-1;autoDrainAll=false;}auto=!!value;$('auto').setAttribute('aria-pressed',String(auto));$('auto').textContent=isStress()?'15000 粒循环中':isGenerated()&&generatedCertificate?(auto?'Ⅱ 暂停解证':'▶ 回放通关解证'):auto?'Ⅱ 暂停演示':'▶ 自动演示';$('hintText').textContent=auto?'看沙粒流动，慢慢归位':'按住管罐，让沙子流动';updateModeUi();}
+function setAuto(value){if(auto!==!!value){releaseGameInput();autoDrain=-1;autoDrainAll=false;}auto=!!value;$('auto').setAttribute('aria-pressed',String(auto));$('auto').textContent=isStress()?'15000 粒循环中':isGenerated()&&generatedCertificate?(auto?'Ⅱ 暂停解证':'▶ 回放通关解证'):auto?'Ⅱ 暂停演示':'▶ 自动演示';$('hintText').textContent=auto?'看沙粒流动，慢慢归位':'按住管罐，让沙子流动';updateModeUi();}
 function seedStress(){
  const lanes=20,along=STRESS_GRAINS/lanes;
  for(let k=0;k<STRESS_GRAINS;k++){
@@ -674,7 +707,7 @@ function seedStress(){
 }
 function reset(which=level){
  particleAppearanceDirty=true;
- cancelTool();capacityUses=0;playbackIndex=0;playbackMask=0;
+ cancelTool();releaseGameInput();magicJars=[];magicHeld=-1;boosterEvents=[];$("magicSlots").replaceChildren();capacityUses=0;playbackIndex=0;playbackMask=0;
  level=which;if(isLockDemo()){generatedLevel=SandLevelGenerator.createLockDemo();generatedCertificate=null;auto=false;}unlockEvents=[];
  for(let c=0;c<PALETTE.length;c++)PALETTE[c].copy(isGenerated()&&generatedLevel?.palette?.[c]?new THREE.Color(generatedLevel.palette[c]):ORIGINAL_PALETTE[c]);
  stage.classList.toggle("stress",isStress());TRACK.half=isStress()?.39:.285;rng=15254+level*4723;count=0;elapsed=0;accumulator=0;pointerJar=-1;pointerId=null;status='playing';autoDrain=-1;autoDrainAll=false;winAt=0;droppedSimSeconds=0;rowEvents=0;fixedSteps=0;collisions=0;sparks.length=0;paused=false;
@@ -702,10 +735,10 @@ function reset(which=level){
 }
 function releasePointer(event){
  if(event?.pointerId!==undefined&&pointerId!==null&&event.pointerId!==pointerId)return;
- const jar=pointerJar,id=pointerId;if(jar>=0&&jars[jar])jars[jar].held=false;pointerJar=-1;pointerId=null;
- const hit=hitEls[jar];if(id!==null&&hit?.hasPointerCapture(id))hit.releasePointerCapture(id);
+ const jar=pointerJar,id=pointerId;if(jar>=0&&jars[jar])jars[jar].held=false;const magic=magicJars[magicHeld];if(magic)magic.held=false;magicHeld=-1;pointerJar=-1;pointerId=null;
+ const hit=magic?.button||hitEls[jar];if(id!==null&&hit?.hasPointerCapture(id))hit.releasePointerCapture(id);
 }
-function releaseGameInput(){releasePointer();for(const jar of jars)jar.held=false;}
+function releaseGameInput(){releasePointer();for(const jar of jars)jar.held=false;for(const m of magicJars)m.held=false;}
 function blockGameSelection(event){
  if(event.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
  if(event.cancelable)event.preventDefault();releaseGameInput();
@@ -721,7 +754,7 @@ document.addEventListener('selectionchange',()=>{
   releaseGameInput();selection.removeAllRanges();
  }
 });
-function spawn(x,y,color){particleAppearanceDirty=true;if(count>=MAX)throw new Error('粒子池容量不足');const i=count++;pX[i]=x;pY[i]=y;pVX[i]=(random()-.5)*.7;pVY[i]=-1.6-random();pColor[i]=color;pState[i]=1;pAge[i]=0;pSeed[i]=random();pRadius[i]=.0195+random()*.004;pDest[i]=-1;return i;}
+function spawn(x,y,color){particleAppearanceDirty=true;if(count>=MAX)throw new Error('粒子池容量不足');const i=count++;pX[i]=x;pY[i]=y;pVX[i]=(random()-.5)*.7;pVY[i]=-1.6-random();pColor[i]=color;pState[i]=1;pAge[i]=0;pSeed[i]=random();pRadius[i]=.0195+random()*.004;pDest[i]=-1;pMagicTravel[i]=MAGIC_LAP;return i;}
 function removeParticle(i){particleAppearanceDirty=true;count--;if(i!==count)for(const a of arrays)a[i]=a[count];}
 // One physical storage grid: original grains, returned grains and reserved arrivals
 // share the same columns/capacity. 0=empty, 1=landed, 2=in flight reservation.
@@ -789,6 +822,7 @@ function updateAutoplay(){
   if(autoDrain<0)for(let k=jars.length-1;k>=0;k--)if(!jars[k].locked&&!jars[k].done&&distinctColors(jars[k])>1){autoDrain=k;break;}
  }
  if(autoDrain>=0)jars[autoDrain].held=true;
+ for(const m of magicJars)m.held=autoDrain<0&&m.stored>0;
 }
 // Nearest normal of a rounded rectangle SDF gives both confining wall and tangent flow.
 let nx=0,ny=0,distance=0;
@@ -808,14 +842,14 @@ function confineFlow(){
 function burst(j){for(let i=0;i<40;i++)sparks.push({x:j.x+(random()-.5)*j.w,y:BASE+random()*H,vx:(random()-.5)*1.1,vy:.3+random()*1.8,life:.7+random()*.7,age:0,size:.025+random()*.05});}
 function fullBeltCanRecover(){
  let colors=0;
- for(let i=0;i<count;i++){if(pState[i]===2)return true;colors|=1<<pColor[i];}
+ for(let i=0;i<count;i++){if(pState[i]===2)return true;colors|=1<<pColor[i];if(magicJars.some(m=>m.stored<COLS*ROWS&&(m.color<0||m.color===pColor[i])))return true;}
  return jars.some(j=>!j.locked&&!j.done&&(
   // Already full monochrome piles can finish settling and unlock a receiver.
   (jarFill(j)===COLS*ROWS&&distinctColors(j)===1&&j.offsets.some(x=>x!==0))||
   // Holding/release and booster timers are temporary, not resource deadlocks.
   (jarFill(j)<COLS*ROWS&&!!(j.collectMask&colors))));
 }
-function finish(win){if(status!=='playing')return;status=win?'won':'lost';cancelTool();applyControlState();jars.forEach(j=>j.held=false);releasePointer();$('resultTitle').textContent=win?'Beautifully sorted!':'传送带装满了';$('resultText').textContent=win?'所有颜色，恰好归位。':'没有管罐能接收当前颜色，试试调整排沙顺序。';$('resultSymbol').textContent=win?'✦':'↻';$('result').classList.add('show');$('again').focus({preventScroll:true});}
+function finish(win){if(status!=='playing')return;status=win?'won':'lost';releaseGameInput();cancelTool();applyControlState();jars.forEach(j=>j.held=false);releasePointer();$('resultTitle').textContent=win?'Beautifully sorted!':'传送带装满了';$('resultText').textContent=win?'所有颜色，恰好归位。':'没有管罐能接收当前颜色，试试调整排沙顺序。';$('resultSymbol').textContent=win?'✦':'↻';$('result').classList.add('show');$('again').focus({preventScroll:true});}
 function step(dt){
  if(disposed||status!=='playing')return;const motionStart=profileEnabled?performance.now():0;elapsed+=dt;fixedSteps++;if(profileEnabled)simProfile.steps++;
  const driveBlend=Math.min(1,dt*12),driftScale=2*Math.sin(.85*dt)*(.09/1.7);
@@ -831,10 +865,12 @@ function step(dt){
   if(settling)j.revision++;
   j.pulse=Math.max(0,j.pulse-dt);
  }
+ stepMagic(dt);
  for(let i=count-1;i>=0;i--){
   pAge[i]+=dt;
   if(pState[i]===1){pVY[i]-=19*dt;pX[i]+=pVX[i]*dt;pY[i]+=pVY[i]*dt;if(pY[i]<=TRACK.cy-TRACK.hh+.16){pState[i]=0;pVX[i]=-2.2;pVY[i]=0;confine(i);}}
   else if(pState[i]===0){
+   const magicFromX=pX[i],magicFromY=pY[i];
    trackNormal(pX[i],pY[i]);const tx=ny,ty=-nx,lateral=distance;
    const targetSpeed=3.5+(.5-pSeed[i])*.25,forward=pVX[i]*tx+pVY[i]*ty;
    const speed=forward+(targetSpeed-forward)*driveBlend;
@@ -847,6 +883,9 @@ function step(dt){
    trackNormal(pX[i],pY[i]);const correction=distance-lateral-drift;
    pX[i]-=nx*correction;pY[i]-=ny*correction;
    pVX[i]=ny*speed;pVY[i]=-nx*speed;
+   if(magicJars.length){pMagicTravel[i]+=Math.hypot(pX[i]-magicFromX,pY[i]-magicFromY);
+    if(pMagicTravel[i]>=MAGIC_LAP&&pY[i]<TRACK.cy-TRACK.hh+.35){const m=magicJars.find(m=>Math.abs(pX[i]-m.x)<.52&&magicCanCollect(m,pColor[i]));if(m){m.color=pColor[i];m.stored++;removeParticle(i);continue;}}
+   }
    if(!isStress()&&pY[i]>TOP+.25&&pY[i]<TRACK.cy+TRACK.hh+.3){for(const j of jars){if(canCollect(j,pColor[i])&&Math.abs(pX[i]-j.x)<j.w*.47){if(beginCollect(i,j))break;}}}
   }else{
    const j=jars[pDest[i]],t=clamp(pAge[i]/pDuration[i],0,1),s=ease(t),fall=t*t;
@@ -861,7 +900,7 @@ function step(dt){
  }
  updateColorLocks();
  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.age+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy-=1.5*dt;if(s.age>=s.life)sparks.splice(i,1);}
- if(!isStress()&&count>=cap&&!fullBeltCanRecover())finish(false);else if(!isStress()&&jars.every(j=>j.done)&&count===0){if(!winAt)winAt=elapsed+.7;if(elapsed>=winAt)finish(true);}
+ if(!isStress()&&count>=cap&&!fullBeltCanRecover())finish(false);else if(!isStress()&&jars.every(j=>j.done)&&count===0&&magicJars.every(m=>m.stored===0)){if(!winAt)winAt=elapsed+.7;if(elapsed>=winAt)finish(true);}
 }
 function updateColorLocks(){
  if(!jars.some(j=>j.locked))return;
@@ -906,19 +945,21 @@ function renderData(){
  updateAttrs(sparkle,ns);
  for(let i=0;i<64;i++){const p=pathAt(i/64-elapsed*.012),q=pathAt(i/64-elapsed*.012+.001),a=Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI*.5,cs=Math.cos(a),sn=Math.sin(a),v=[-.08,.05,0,-.025,0,-.025,.08,.05];for(let k=0;k<4;k++){const at=(i*4+k)*3,x=v[k*2],y=v[k*2+1];chevPositions[at]=p[0]+x*cs-y*sn;chevPositions[at+1]=p[1]+x*sn+y*cs;chevPositions[at+2]=0;}}chevGeo.attributes.position.needsUpdate=true;
 }
-function updateHud(){$('capacityUses').textContent=capacityUses+'/5';document.querySelector('[data-tool=capacity]').disabled=isStress()||status!=='playing'||capacityUses>=5||!!window.sandPerf?.snapshot().running;const ratio=count/cap,pct=Math.round(ratio*100),waiting='传送带已满，暂停排沙，等待回收';if(!isStress()&&ratio>=1&&status==='playing')$('hintText').textContent=waiting;else if($('hintText').textContent===waiting)$('hintText').textContent='按住管罐，让沙子流动';$('percentage').textContent=pct+'%';$('capacity').setAttribute('aria-valuenow',String(Math.min(100,pct)));$('meterFill').style.width=Math.min(100,pct)+'%';$('meterFill').style.background=ratio>.9?'linear-gradient(#ff9880,#f33739 60%,#cb1c3f)':ratio>.75?'linear-gradient(#ffe886,#ffb92d 60%,#dc8d12)':ratio>.55?'linear-gradient(#f4ff85,#cde71d 60%,#a8c00f)':'linear-gradient(#c0ff6d,#65e616 55%,#4db40e)';warningRail.material.color.set(ratio>.9?0xff5864:0xe4e7ff);warningRail.material.opacity=ratio>.9?.75+Math.sin(elapsed*9)*.2:.83;}
+function updateHud(){updateMagicUi();$('capacityUses').textContent=capacityUses+'/5';document.querySelector('[data-tool=capacity]').disabled=isStress()||status!=='playing'||capacityUses>=5||!boosterAllowed('capacity')||!!window.sandPerf?.snapshot().running;const ratio=count/cap,pct=Math.round(ratio*100),waiting='传送带已满，暂停排沙，等待回收';if(!isStress()&&ratio>=1&&status==='playing')$('hintText').textContent=waiting;else if($('hintText').textContent===waiting)$('hintText').textContent='按住管罐，让沙子流动';$('percentage').textContent=pct+'%';$('capacity').setAttribute('aria-valuenow',String(Math.min(100,pct)));$('meterFill').style.width=Math.min(100,pct)+'%';$('meterFill').style.background=ratio>.9?'linear-gradient(#ff9880,#f33739 60%,#cb1c3f)':ratio>.75?'linear-gradient(#ffe886,#ffb92d 60%,#dc8d12)':ratio>.55?'linear-gradient(#f4ff85,#cde71d 60%,#a8c00f)':'linear-gradient(#c0ff6d,#65e616 55%,#4db40e)';warningRail.material.color.set(ratio>.9?0xff5864:0xe4e7ff);warningRail.material.opacity=ratio>.9?.75+Math.sin(elapsed*9)*.2:.83;}
 function positionDom(){const w=stage.clientWidth,h=stage.clientHeight;for(const j of jars){const left=(j.x-j.w*.5+4.5)/9*100,top=(8-j.top-.14)/16*100;Object.assign(hitEls[j.id].style,{left:left+'%',top:top+'%',width:j.w/9*100+'%',height:(j.height+.35)/16*100+'%'});Object.assign(doneEls[j.id].style,{left:(j.x+4.5)/9*100+'%',top:(8-(j.base+j.height*.55))/16*100+'%'});Object.assign(lockEls[j.id].style,{left:(j.x+4.5)/9*100+'%',top:(8-(j.base+j.height*.64))/16*100+'%',width:j.w/9*95+'%'});}}
 function resize(){const w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);for(const obj of [sand,board,sparkle])obj.material.uniforms.uScale.value=h/16*dpr;positionDom();}
 function snapshot(){let source=0,stored=0,inbound=0,finite=true,outsideTrack=0,colors=new Array(PALETTE.length).fill(0);
  for(const j of jars){source+=j.done?0:j.sourceCount;stored+=j.landed+(j.done?j.sourceCount:0);inbound+=j.inbound;for(let k=0;k<j.cells.length;k++)if(j.cells[k]===1)colors[j.grid[k]]++;}
  for(let i=0;i<count;i++){colors[pColor[i]]++;if(pState[i]===0){trackNormal(pX[i],pY[i]);if(Math.abs(distance)>TRACK.half-pRadius[i]+.002)outsideTrack++;}if(!Number.isFinite(pX[i])||!Number.isFinite(pY[i]))finite=false;}
- return {build:APP_BUILD,scenario:isStress()?"synthetic-upper-bound":"demo-level",particleCollisions,regularJars:jars.filter(j=>j.kind==="regular").length,magicalJars:jars.filter(j=>j.kind==="magical").length,fixedHz:1/FIXED,backlogMs:accumulator*1000,droppedSimulationMs:droppedSimSeconds*1000,level,elapsed,status,auto,paused,total:totalGrains,source,stored,transit:count,inbound,conserved:source+stored+count===totalGrains,finite,outsideTrack,colors,generated:isGenerated()?{id:generatedLevel.id,seed:generatedLevel.seed,requestedTier:generatedLevel.tier,verification:generatedCertificate?.status||"unverified",difficulty:generatedCertificate?.difficulty||null}:null,unlockEvents:unlockEvents.map(e=>({...e})),capacity:cap,beltFull:!isStress()&&count>=cap,baseCapacity,capacityUses,selectedTool,collisionPairs:collisions,steps:fixedSteps,rowsEmitted:rowEvents,boardPoints:boardCount,fps:Math.round(fps),drawCalls:renderer.info.render.calls,jars:jars.map(j=>({id:j.id,kind:j.kind,remaining:j.sourceCount,received:j.landed,locked:j.locked,lockColor:j.lockColor,unlockedAt:j.unlockedAt,reserved:j.reserved,inbound:j.inbound,fill:jarFill(j),space:COLS*ROWS-jarFill(j),topRow:j.topRow,target:j.target,collectMask:j.collectMask,boosting:elapsed<j.boostUntil,collecting:!j.locked&&(!j.held||(!isStress()&&count>=cap))&&elapsed>=j.boostUntil&&elapsed>=j.resumeAt&&!j.done&&jarFill(j)<COLS*ROWS,done:j.done}))};}
+ for(const m of magicJars){stored+=m.stored;if(m.color>=0)colors[m.color]+=m.stored;}
+ return {boosterEvents:boosterEvents.map(e=>({...e})),availableBoosters:[...availableBoosters],magic:magicJars.map(m=>({id:m.id,color:m.color,stored:m.stored,capacity:COLS*ROWS,held:m.held,resumeAt:m.resumeAt})),build:APP_BUILD,scenario:isStress()?"synthetic-upper-bound":"demo-level",particleCollisions,regularJars:jars.filter(j=>j.kind==="regular").length,magicalJars:jars.filter(j=>j.kind==="magical").length+magicJars.length,fixedHz:1/FIXED,backlogMs:accumulator*1000,droppedSimulationMs:droppedSimSeconds*1000,level,elapsed,status,auto,paused,total:totalGrains,source,stored,transit:count,inbound,conserved:source+stored+count===totalGrains,finite,outsideTrack,colors,generated:isGenerated()?{id:generatedLevel.id,seed:generatedLevel.seed,requestedTier:generatedLevel.tier,verification:generatedCertificate?.status||"unverified",difficulty:generatedCertificate?.difficulty||null}:null,unlockEvents:unlockEvents.map(e=>({...e})),capacity:cap,beltFull:!isStress()&&count>=cap,baseCapacity,capacityUses,selectedTool,collisionPairs:collisions,steps:fixedSteps,rowsEmitted:rowEvents,boardPoints:boardCount,fps:Math.round(fps),drawCalls:renderer.info.render.calls,jars:jars.map(j=>({id:j.id,kind:j.kind,remaining:j.sourceCount,received:j.landed,locked:j.locked,lockColor:j.lockColor,unlockedAt:j.unlockedAt,reserved:j.reserved,inbound:j.inbound,fill:jarFill(j),space:COLS*ROWS-jarFill(j),topRow:j.topRow,target:j.target,collectMask:j.collectMask,boosting:elapsed<j.boostUntil,collecting:!j.locked&&(!j.held||(!isStress()&&count>=cap))&&elapsed>=j.boostUntil&&elapsed>=j.resumeAt&&!j.done&&jarFill(j)<COLS*ROWS,done:j.done}))};}
 // Local demo access: boosters are free; no inventory, ads or remote economy.
 function toolMessage(message){$('hintText').textContent=message;}
 function cancelTool(){selectedTool=null;stage.classList.remove('toolSelected');document.querySelectorAll('[data-tool][aria-pressed]').forEach(e=>e.setAttribute('aria-pressed','false'));$('subHint').textContent='腾出空间，等待同色沙粒归位';}
 function selectTool(tool){
  if(status!=='playing'||isStress()||window.sandPerf?.snapshot().running)return;
- if(tool==='capacity'){useBooster(tool);return;}
+ if(!boosterAllowed(tool))return;
+ if(tool==='capacity'||tool==='magic'){useBooster(tool);return;}
  const cancel=selectedTool===tool;cancelTool();setAuto(false);releasePointer();jars.forEach(j=>j.held=false);
  if(cancel){toolMessage('已取消道具选择');return;}
  selectedTool=tool;stage.classList.add('toolSelected');document.querySelector(`[data-tool=${tool}]`).setAttribute('aria-pressed','true');
@@ -939,9 +980,11 @@ function organizePlan(j){
 function useBooster(tool,id){
  const reject=message=>{toolMessage(message);return false;};
  if(status!=='playing'||isStress()||window.sandPerf?.snapshot().running)return reject('当前场景不能使用道具');
+ if(!boosterAllowed(tool))return reject('此道具尚未解锁');
+ if(tool==='magic'){if(!spawnMagicJar())return reject('本关最多三个魔法罐');recordBooster(tool);cancelTool();applyControlState();updateHud();toolMessage('魔法罐暂存一种颜色 · 按住送回传送带');return true;}
  if(tool==='capacity'){
   if(capacityUses>=5)return reject('本关扩容已达 5 次');
-  capacityUses++;cap=Math.round(baseCapacity*(1+CAPACITY_RATE*capacityUses));cancelTool();applyControlState();updateHud();toolMessage(`传送带容量 +${capacityUses*10}% · ${cap} 粒`);return true;
+  capacityUses++;recordBooster(tool);cap=Math.round(baseCapacity*(1+CAPACITY_RATE*capacityUses));cancelTool();applyControlState();updateHud();toolMessage(`传送带容量 +${capacityUses*10}% · ${cap} 粒`);return true;
  }
  if(!['reverse','organize'].includes(tool))return false;
  const j=jars[id];if(!j||j.done)return reject('请选择尚未完成的管罐');
@@ -964,7 +1007,7 @@ function useBooster(tool,id){
  j.cells.fill(0);j.original.fill(0);j.heights.fill(0);j.offsets.fill(0);j.boostFrom=new Float32Array(COLS*ROWS*2);
  for(const [to,from] of placements){const g=records[from];j.cells[to]=1;j.grid[to]=g.color;j.original[to]=g.original;j.grainSeeds[to]=g.seed;j.heights[to%COLS]++;j.boostFrom[to*2]=g.x;j.boostFrom[to*2+1]=g.y;}
  j.tiePick=-1;j.held=false;j.wasHeld=false;j.pourAccum=0;j.boostUntil=elapsed+BOOSTER_BLOCK;j.resumeAt=Math.max(j.resumeAt,elapsed+(tool==='reverse'?REVERSE_COLLECT_STOP:BOOSTER_BLOCK));j.revision++;syncJar(j);
- cancelTool();toolMessage(tool==='reverse'?'已反转 · 顶底沙层交换':'已整理 · 同色沙粒归到一起');return true;
+ recordBooster(tool,id);cancelTool();toolMessage(tool==='reverse'?'已反转 · 顶底沙层交换':'已整理 · 同色沙粒归到一起');return true;
 }
 document.querySelectorAll('[data-tool]').forEach(e=>e.addEventListener('click',()=>selectTool(e.dataset.tool)));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selectedTool){cancelTool();toolMessage('已取消道具选择');}});
@@ -991,7 +1034,7 @@ window.sandPlayer=SandPlayerObservation.createObserver(()=>{
  return {jars:visibleJars,movingSand,status,capacityPercent:parseInt($('percentage').textContent,10)};
 });
 function setCollisions(value){if(value!==false)throw new Error('仅支持推挤关闭');reset(level);}
-if(testMode){window.sandDemo.useBooster=useBooster;window.sandDemo.setCollisions=setCollisions;window.sandDemo.seedProbe=()=>Array.from({length:32},(_,i)=>[pX[i],pY[i],pRadius[i],pColor[i]]);}
+if(testMode){window.sandDemo.boosterTargets=tool=>jars.filter(j=>!j.locked&&!j.done&&jarFill(j)&&!j.inbound&&elapsed>=j.boostUntil&&(tool==='reverse'?distinctColors(j)>1:tool==='organize'?!organizePlan(j).noEffect:false)).map(j=>j.id);window.sandDemo.configureBoosters=configureBoosters;window.sandDemo.useBooster=useBooster;window.sandDemo.setCollisions=setCollisions;window.sandDemo.seedProbe=()=>Array.from({length:32},(_,i)=>[pX[i],pY[i],pRadius[i],pColor[i]]);}
 if(testMode)window.sandDemo.profileAdvance=seconds=>{clearProfile();profileEnabled=true;const started=performance.now();const result=window.sandDemo.advance(seconds);const totalMs=performance.now()-started;profileEnabled=false;return {totalMs,profile:{...simProfile},snapshot:result};};
 if(testMode)Object.assign(window.sandDemo,{advance(seconds,draw=true){for(let n=0;n<Math.ceil(seconds/FIXED);n++){step(FIXED);if(status!=='playing')break;}if(draw){renderData();updateHud();renderer.render(scene,camera);}return snapshot();},reset(which=level){reset(which);return snapshot();},setAuto,hold(j,value){auto=false;jars[j].held=!!value&&!jars[j].locked;},render(){renderData();renderer.render(scene,camera);},pause(value){paused=value;}});
 $('auto').addEventListener('click',()=>{cancelTool();releasePointer();jars.forEach(j=>j.held=false);const next=!auto;if(isGenerated()&&generatedCertificate&&next)reset(4);setAuto(next);});
