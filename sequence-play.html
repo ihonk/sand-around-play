@@ -3,6 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>沙色之旅 · Sand Around</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#202137;color:#f4f2ff;font:15px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:22px;display:grid;grid-template-columns:minmax(300px,520px) minmax(250px,1fr);gap:28px}h1{font-size:27px;margin:5px 0 10px}h2{font-size:21px;margin:10px 0}p{line-height:1.7;color:#d1cce5;margin:8px 0}header{grid-column:1/-1;display:flex;gap:20px;align-items:center;justify-content:space-between}.eyebrow{font-size:12px;color:#c0b1f7;letter-spacing:.12em}#count{white-space:nowrap;font-size:14px}progress{width:100%;height:8px;accent-color:#a18bf4}iframe{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:block;width:100%;height:min(78vh,780px);min-height:500px;border:0;border-radius:18px;background:#302c49}.panel{align-self:start;padding:10px 0}label{display:block;margin:18px 0 7px}button,select,textarea{font:inherit;color:inherit;border:1px solid #72678e;border-radius:10px;padding:12px;background:#302c49;width:100%}button{cursor:pointer;min-height:46px}button:disabled{cursor:default;opacity:.45}.actions{display:flex;gap:10px;margin:18px 0}.actions button:first-child{flex:1}.actions button:last-child{flex:1.5;background:#806bd0;border-color:#a18bf4}#status{padding:13px;border:1px solid #61557e;border-radius:12px;color:#f2eaff;min-height:52px}#status[data-kind=won]{background:#394652;border-color:#8bd2b1}#status[data-kind=failed]{background:#503447;border-color:#e1a1b0}.small{font-size:13px;color:#b8b0ce}#storageNotice{color:#f2d18d}details{margin:22px 0}summary{cursor:pointer;color:#d8c9ff}textarea{height:85px;resize:vertical}#download{background:#443862}#records{margin-top:12px;font-size:13px;color:#bcb2d4}a{color:#d2c2ff}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d8c5ff;outline-offset:3px}@media(max-width:740px){main{display:block;padding:12px}header{gap:8px;margin-bottom:12px}h1{font-size:23px}iframe{height:65vh;min-height:440px;max-height:660px}.panel{padding:12px 3px}#count{font-size:12px}.actions{position:sticky;bottom:0;background:#202137;padding:10px 0;margin:6px 0;z-index:2}.small{font-size:12px}}
+.freePicker{grid-column:1/-1}.freePicker label{margin-top:0}.freePicker{margin-bottom:12px}
 #lesson{padding:14px;border:1px solid #c8b5ff;border-radius:12px;background:#433565;margin:12px 0}#lesson button{margin:4px 0}#lesson[hidden]{display:none}</style></head>
 <body><main>
 <header><div><div class="eyebrow">SAND AROUND</div><h1>沙色之旅</h1></div><div><div id="count">正在载入…</div><progress id="progress" max="10" value="0" aria-label="已完成关卡"></progress></div></header>
@@ -11,13 +12,13 @@
 <aside id="lesson" hidden aria-label="新道具提示"><strong id="lessonTitle"></strong><p id="lessonText"></p><button id="lessonTry">试试看 · 免费</button><button id="lessonSkip">先自己玩</button></aside>
 <p id="status" role="status" aria-live="polite">正在载入关卡…</p><div class="actions"><button id="retry" disabled>重新尝试</button><button id="next" disabled>下一关</button></div>
 <p class="small" id="attemptInfo"></p>
-<label for="stages">关卡旅程</label><select id="stages" disabled></select>
+<div id="stagePicker"><label id="stagePickerLabel" for="stages">关卡旅程</label><select id="stages" disabled></select><p id="selectionHint" class="small" hidden>可任选关卡，已通关的关卡会标记 ✓。</p></div>
 <p class="small">进度和记录只保存在本机浏览器。离开后，未完成的当前关从头开始；已通关的关卡会保留。</p><p class="small" id="storageNotice" role="status"></p>
 <details><summary>记下这趟旅程的感受（可选）</summary><label for="pace">整体节奏</label><select id="pace" disabled><option value="">尚未填写</option><option value="comfortable">节奏合适</option><option value="repetitive">有些重复</option><option value="intense">有些紧张</option><option value="flat">有些平淡</option></select><label for="notes">哪一段让你印象深刻？</label><textarea id="notes" maxlength="1200" disabled></textarea></details>
 <button id="download" disabled>导出这次旅程的记录</button><p id="records"></p><p class="small"><a href="sequence-play.html?pack=hundred">百关之旅 · 每十关一段</a> · <a href="sequence-play.html?pack=boosters">道具之旅 · 10关</a> · <a href="sequence-play.html?pack=interleave">交错织色 · 新3关</a> · <a href="sequence-play.html?pack=diverse">五幅新景 · 连续试玩</a> · <a href="sequence-play.html">原10关旅程</a></p><p class="small"><a href="calibration-review.html?pack=multicolor4">单独试玩山纹与潮汐四关</a></p>
 </section></main>
-<script src="sequence-progress.js?v=hundred-v1"></script>
-<script src="booster-journey.js?v=boosters-v16"></script>
+<script src="sequence-progress.js?v=free-select-v1"></script>
+<script src="booster-journey.js?v=free-select-v1"></script>
 <script>
 'use strict';
 const hundred=new URLSearchParams(location.search).get('pack')==='hundred';
@@ -39,7 +40,7 @@ function refresh(){
  $('chapter').textContent=stage.chapter+(hundred&&stage.targetDifficulty==='ultra'?' · 超难挑战':'');$('stageTitle').textContent=stage.title;$('instruction').textContent=stage.instruction;
  $('stages').value=stage.id;for(const option of $('stages').options){const s=pack.stages.find(s=>s.id===option.value);option.disabled=!P.canOpen(state,s.number-1);option.textContent=`${String(s.number).padStart(2,'0')} · ${s.title}${hundred&&s.targetDifficulty==='ultra'?' · 超难':''}${state.completed.includes(s.id)?' ✓':''}`;}
  $('stages').disabled=loading;$('retry').disabled=loading;$('download').disabled=false;
- $('next').disabled=loading||!done||stage.number===pack.stages.length;$('next').textContent=stage.number===pack.stages.length&&done?`已完成全部 ${pack.stages.length} 关`:hundred&&stage.number%10===0?'进入下一段':'下一关';
+ $('next').disabled=loading||(!state.freeSelection&&!done)||stage.number===pack.stages.length;$('next').textContent=stage.number===pack.stages.length&&done?(state.completed.length===pack.stages.length?`已完成全部 ${pack.stages.length} 关`:'本关已完成'):hundred&&stage.number%10===0?'进入下一段':'下一关';
  $('records').textContent=`已保存 ${state.records.length} 次尝试记录${state.draft?'，本次进行中':''}。`;
 }
 function updateAttemptInfo(){if(state?.draft)$('attemptInfo').textContent=`本关第 ${state.draft.attemptIndex} 次尝试 · 前台 ${Math.floor(activeSeconds)} 秒`;}
@@ -48,7 +49,7 @@ function finish(result,reason){
  $('status').dataset.kind=result;
  $('status').textContent=result==='won'?(state.completed.length===pack.stages.length?'所有图案，全部归位。旅程完成！可以导出记录，或回到喜欢的关卡。':'这一关已完成，准备好就继续下一幅图案。'):result==='failed'?'传送带没有可回收的出口了，换个排沙顺序再试试。':'本次尝试已结束。';
  $('attemptInfo').textContent=`第 ${record.attemptIndex} 次尝试 · 前台 ${record.activeSeconds} 秒`;
- if(hundred&&result==='won'&&state.currentIndex<99&&(state.currentIndex+1)%10===0)$('status').textContent=`第 ${(state.currentIndex+1)/10} 段已完成。准备好就进入下一段。`;
+ if(hundred&&result==='won'&&state.currentIndex<99&&(state.currentIndex+1)%10===0&&pack.stages.slice(state.currentIndex-9,state.currentIndex+1).every(s=>state.completed.includes(s.id)))$('status').textContent=`第 ${(state.currentIndex+1)/10} 段已完成。准备好就进入下一段。`;
  save();refresh();
 }
 function poll(){if(engine&&state.draft){const s=engine.snapshot();if(s.status==='won')finish('won','completed');else if(s.status==='lost')finish('failed','capacity-blocked');}}
@@ -96,7 +97,7 @@ $('lessonTry').addEventListener('click',()=>{
  save();
 });
 $('retry').addEventListener('click',()=>loadStage(state.currentIndex,'retry'));
-$('next').addEventListener('click',()=>{if(state.completed.includes(pack.stages[state.currentIndex].id)&&state.currentIndex<pack.stages.length-1)loadStage(state.currentIndex+1,'next-stage');});
+$('next').addEventListener('click',()=>{if((state.freeSelection||state.completed.includes(pack.stages[state.currentIndex].id))&&state.currentIndex<pack.stages.length-1)loadStage(state.currentIndex+1,'next-stage');});
 $('stages').addEventListener('change',()=>loadStage(pack.stages.findIndex(s=>s.id===$('stages').value),'stage-selected'));
 for(const id of ['pace','notes'])$(id).addEventListener('input',()=>{state.feedback={pace:$('pace').value,notes:$('notes').value};save();});
 $('download').addEventListener('click',()=>{
@@ -105,6 +106,8 @@ $('download').addEventListener('click',()=>{
 async function init(){
  const response=await fetch(hundred?'sequence-100-samples.json?v=hundred-v1':boosters?'sequence-boosters-samples.json?v=boosters-v16':interleave?'sequence-interleave-samples.json?v=interleave-v1':new URLSearchParams(location.search).get('pack')==='diverse'?'sequence-5-samples.json?v=diverse-v1':'sequence-10-samples.json?v=touch-row-v15');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
  if(pack.format!=='sand-sequence-pack-v1'||pack.stages.length!==(hundred?100:interleave?3:new URLSearchParams(location.search).get('pack')==='diverse'?5:10))throw Error('Invalid pack');
+ pack.freeSelection=hundred;
+ if(hundred){$('game').before($('stagePicker'));$('stagePicker').classList.add('freePicker');$('stagePickerLabel').textContent='手动选择关卡 · 1—100';$('selectionHint').hidden=false;}
  $('progress').max=pack.stages.length;$('progress').setAttribute('aria-label','已完成关卡');document.querySelector('h1').textContent=pack.title;
  key='sand-sequence:'+pack.id+':'+pack.revision;state=P.create(pack,now(),uid());let resumed=false;
  try{const raw=localStorage.getItem(key);if(raw){state=P.restore(JSON.parse(raw),pack,now());resumed=true;}
