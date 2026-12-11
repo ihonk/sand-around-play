@@ -45,8 +45,8 @@ iframe{aspect-ratio:1 / 1.44}
 <details><summary>记下这趟旅程的感受（可选）</summary><label for="pace">整体节奏</label><select id="pace" disabled><option value="">尚未填写</option><option value="comfortable">节奏合适</option><option value="repetitive">有些重复</option><option value="intense">有些紧张</option><option value="flat">有些平淡</option></select><label for="notes">哪一段让你印象深刻？</label><textarea id="notes" maxlength="1200" disabled></textarea></details>
 <button id="download" disabled>导出这次旅程的记录</button><p id="records"></p><p class="small"><a href="sequence-play.html?pack=pictorial">百幅物语 · 新100关</a> · <a href="sequence-play.html?pack=hundred">原百关之旅</a> · <a href="sequence-play.html?pack=boosters">道具之旅 · 10关</a> · <a href="sequence-play.html?pack=interleave">交错织色 · 新3关</a> · <a href="sequence-play.html?pack=diverse">五幅新景 · 连续试玩</a> · <a href="sequence-play.html">原10关旅程</a></p><p class="small"><a href="calibration-review.html?pack=multicolor4">单独试玩山纹与潮汐四关</a></p>
 </section></main>
-<script src="sequence-progress.js?v=pictorial-v2"></script>
-<script src="booster-journey.js?v=pictorial-v2"></script>
+<script src="sequence-progress.js?v=locks-order-v1"></script>
+<script src="booster-journey.js?v=locks-order-v1"></script>
 <script>
 'use strict';
 const pictorial=new URLSearchParams(location.search).get('pack')==='pictorial';
@@ -65,9 +65,9 @@ function save(){
 }
 function refresh(){
  const stage=pack.stages[state.currentIndex],done=state.completed.includes(stage.id);
- document.querySelector('h1').textContent=$('library').hidden?stage.title:(pictorial?'百幅物语':pack.title);document.querySelector('header .eyebrow').textContent=$('library').hidden?stage.chapter+' · '+(pictorial?stage.targetDifficulty:'沙色之旅'):'SAND AROUND';
+ document.querySelector('h1').textContent=$('library').hidden?stage.title:(pictorial?'百幅物语':pack.title);document.querySelector('header .eyebrow').textContent=$('library').hidden?stage.chapter+' · '+(pictorial?stage.targetDifficulty+((stage.level.locks||[]).length?' · 色锁':''):'沙色之旅'):'SAND AROUND';
  $('count').textContent=`第 ${stage.number} / ${pack.stages.length} 关 · 已完成 ${state.completed.length} 关`;$('progress').value=state.completed.length;
- $('chapter').textContent=stage.chapter+(pictorial?' · '+stage.targetDifficulty:hundred&&stage.targetDifficulty==='ultra'?' · 超难挑战':'');$('stageTitle').textContent=stage.title;$('instruction').textContent=stage.instruction;
+ $('chapter').textContent=stage.chapter+(pictorial?' · '+stage.targetDifficulty:hundred&&stage.targetDifficulty==='ultra'?' · 超难挑战':'');$('stageTitle').textContent=stage.title;$('instruction').textContent=stage.instruction;$('instruction').style.display=stage.level.locks?.length?'block':'';
  $('stages').value=stage.id;for(const option of $('stages').options){const s=pack.stages.find(s=>s.id===option.value);option.disabled=!P.canOpen(state,s.number-1);option.textContent=`${String(s.number).padStart(2,'0')} · ${s.title}${pictorial?' · '+s.targetDifficulty:hundred&&s.targetDifficulty==='ultra'?' · 超难':''}${state.completed.includes(s.id)?' ✓':''}`;}
  $('stages').disabled=loading;updateLibraryMarks();$('retry').disabled=loading;$('download').disabled=false;
  $('next').disabled=loading||(!state.freeSelection&&!done)||stage.number===pack.stages.length;$('next').textContent=pictorial&&stage.number===pack.stages.length&&!done?'最后一关':stage.number===pack.stages.length&&done?(state.completed.length===pack.stages.length?`已完成全部 ${pack.stages.length} 关`:'本关已完成'):freeJourney&&stage.number%chapterSize===0?(pictorial?'进入下一章':'进入下一段'):'下一关';
@@ -82,7 +82,7 @@ function finish(result,reason){
  if(freeJourney&&result==='won'&&state.currentIndex<99&&(state.currentIndex+1)%chapterSize===0&&pack.stages.slice(state.currentIndex-chapterSize+1,state.currentIndex+1).every(s=>state.completed.includes(s.id)))$('status').textContent=`第 ${(state.currentIndex+1)/chapterSize} ${pictorial?'章':'段'}已完成。准备好就继续。`;
  save();refresh();
 }
-function poll(){if(engine&&state.draft){const s=engine.snapshot();if(s.status==='won')finish('won','completed');else if(s.status==='lost')finish('failed','capacity-blocked');else $('status').textContent=$('game').contentWindow.document.getElementById('hintText').textContent;}}
+function poll(){if(engine&&state.draft){const s=engine.snapshot();if(s.status==='won')finish('won','completed');else if(s.status==='lost')finish('failed','capacity-blocked');else {const hint=$('game').contentWindow.document.getElementById('hintText').textContent;$('status').textContent=(pack.stages[state.currentIndex].level.locks||[]).length?hint.replace(/先装满.+沙，打开这把锁/,'先收满锁牌色块所示颜色的一瓶，打开这把锁。'):hint;}}}
 function loadStage(index,reason){
  if(loading||!P.canOpen(state,index))return;
  poll();if(state.draft)finish('abandoned',reason);
@@ -98,7 +98,8 @@ $('game').addEventListener('load',()=>{
  const stage=pack.stages[state.currentIndex];if(new URL(win.location.href).searchParams.get('sequence')!==stage.id)return;
  try{
   engine=win.sandDemo;engine.loadGenerated(stage.level);engine.setAuto(false);
-  const style=win.document.createElement('style');style.textContent='.levels,'+(boosters?'':'#boosters,')+'#auto,#perfButton,#reset,#again,#result{display:none!important} .coachTarget{outline:3px solid #fff3a2!important;outline-offset:2px}';style.textContent+=`html,body{background:transparent!important;display:block!important}#stage{position:absolute!important;left:0!important;top:-30vw!important;width:100vw!important;height:177.7778vw!important;max-width:none!important;max-height:none!important;background:radial-gradient(ellipse at 50% 35%,#514969 0%,#302b43 65%,#242334 100%)!important;box-shadow:none!important}.topbar,.footnote,#hint,.controls{display:none!important}#capacity{top:18.05%;left:32%;width:36%}#boosters{top:80%;left:2%;width:96%;gap:8px}#boosters button{height:48px;min-height:48px;font-size:12px;border-radius:12px;background:linear-gradient(#6e5c91,#4a3d69);border:1px solid #cbb8ea66;box-shadow:0 3px 0 #171427}#boosters button:disabled{opacity:.55}#boosters button[data-unlock]{font-size:11px;line-height:1.5}#boosters button[data-unlock] span{display:none}#boosters button[data-unlock]::after{content:attr(data-unlock)"解锁";display:block;font-size:9px}#magicSlots{top:73.5%;height:5%;left:19%;width:62%}.magicSlot{font-size:11px}#boosters button[aria-pressed=true]{background:#fff1cd;color:#413552}`;win.document.head.append(style);
+  for(const lock of stage.level.locks||[]){const hit=win.document.querySelector('[data-jar="'+lock.jar+'"]');hit.setAttribute('aria-label','第 '+(lock.jar+1)+' 瓶已锁定，收满锁牌色块所示颜色的一瓶后解锁');win.document.querySelectorAll('.jarLock')[lock.jar].querySelector('strong').textContent='指定颜色';}
+  const style=win.document.createElement('style');style.textContent='.levels,'+(boosters?'':'#boosters,')+'#auto,#perfButton,#reset,#again,#result{display:none!important} .coachTarget{outline:3px solid #fff3a2!important;outline-offset:2px}.jarLock{padding:6px 2px;gap:4px;border-radius:11px;max-width:30px}.jarLock .lockIcon{font-size:18px}.jarLock .lockSwatch{width:16px;height:16px}.jarLock strong,.jarLock small{display:none}';style.textContent+=`html,body{background:transparent!important;display:block!important}#stage{position:absolute!important;left:0!important;top:-30vw!important;width:100vw!important;height:177.7778vw!important;max-width:none!important;max-height:none!important;background:radial-gradient(ellipse at 50% 35%,#514969 0%,#302b43 65%,#242334 100%)!important;box-shadow:none!important}.topbar,.footnote,#hint,.controls{display:none!important}#capacity{top:18.05%;left:32%;width:36%}#boosters{top:80%;left:2%;width:96%;gap:8px}#boosters button{height:48px;min-height:48px;font-size:12px;border-radius:12px;background:linear-gradient(#6e5c91,#4a3d69);border:1px solid #cbb8ea66;box-shadow:0 3px 0 #171427}#boosters button:disabled{opacity:.55}#boosters button[data-unlock]{font-size:11px;line-height:1.5}#boosters button[data-unlock] span{display:none}#boosters button[data-unlock]::after{content:attr(data-unlock)"解锁";display:block;font-size:9px}#magicSlots{top:73.5%;height:5%;left:19%;width:62%}.magicSlot{font-size:11px}#boosters button[aria-pressed=true]{background:#fff1cd;color:#413552}`;win.document.head.append(style);
   styleBoosterJars(win);
   P.start(state,stage,now(),uid(),engine.snapshot().build,/Mobi/.test(navigator.userAgent)?'mobile':'desktop');
   if(boosters){
@@ -195,7 +196,7 @@ function buildLibrary(){
  const card=document.createElement('button');card.className='levelCard';card.dataset.index=stage.number-1;
  const art=document.createElement('canvas');art.setAttribute('aria-label',stage.title+' · 实际初始沙格');drawLevel(art,stage.level);
  const meta=document.createElement('span');meta.className='cardMeta';meta.innerHTML='<span>NO. '+String(stage.number).padStart(2,'0')+'</span><span class="cardCompletion"></span>';
- const title=document.createElement('span');title.className='cardTitle';title.textContent=stage.title;const difficulty=document.createElement('span');difficulty.className='cardDifficulty';difficulty.textContent=stage.targetDifficulty||'沙色之旅';card.append(art,meta,title,difficulty);card.addEventListener('click',()=>{if(loading)return;if(state.currentIndex!==stage.number-1)loadStage(stage.number-1,'stage-selected');showLibrary(false);});grid.append(card);}
+ const title=document.createElement('span');title.className='cardTitle';title.textContent=stage.title;const difficulty=document.createElement('span');difficulty.className='cardDifficulty';difficulty.textContent=(stage.targetDifficulty||'沙色之旅')+((stage.level.locks||[]).length?' · 🔒 色锁':'');card.append(art,meta,title,difficulty);card.addEventListener('click',()=>{if(loading)return;if(state.currentIndex!==stage.number-1)loadStage(stage.number-1,'stage-selected');showLibrary(false);});grid.append(card);}
  updateLibraryMarks();
 }
 function updateLibraryMarks(){if(!state||!pack)return;for(const card of document.querySelectorAll('.levelCard')){const i=Number(card.dataset.index);card.disabled=loading||!P.canOpen(state,i);card.setAttribute('aria-current',String(i===state.currentIndex));card.querySelector('.cardCompletion').textContent=state.completed.includes(pack.stages[i].id)?'✓ 已完成':P.canOpen(state,i)?'':'未解锁';}$('resume').textContent='继续第 '+(state.currentIndex+1)+' 关 · '+pack.stages[state.currentIndex].title;}
@@ -206,7 +207,7 @@ function showLibrary(open){
 $('menuButton').addEventListener('click',()=>{if(pack&&state)showLibrary($('library').hidden);});$('resume').addEventListener('click',()=>showLibrary(false));
 
 async function init(){
- const response=await fetch(pictorial?'sequence-pictorial-samples.json?v=pictorial-v2':hundred?'sequence-100-samples.json?v=hundred-v1':boosters?'sequence-boosters-samples.json?v=boosters-v16':interleave?'sequence-interleave-samples.json?v=interleave-v1':new URLSearchParams(location.search).get('pack')==='diverse'?'sequence-5-samples.json?v=diverse-v1':'sequence-10-samples.json?v=touch-row-v15');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
+ const response=await fetch(pictorial?'sequence-pictorial-samples.json?v=pictorial-locks-v1':hundred?'sequence-100-samples.json?v=booster-order-v1':boosters?'sequence-boosters-samples.json?v=booster-order-v1':interleave?'sequence-interleave-samples.json?v=interleave-v1':new URLSearchParams(location.search).get('pack')==='diverse'?'sequence-5-samples.json?v=diverse-v1':'sequence-10-samples.json?v=touch-row-v15');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
  if(pack.format!=='sand-sequence-pack-v1'||pack.stages.length!==(freeJourney?100:interleave?3:new URLSearchParams(location.search).get('pack')==='diverse'?5:10))throw Error('Invalid pack');
  pack.freeSelection=freeJourney;
  if(freeJourney){$('resume').after($('stagePicker'));$('stagePicker').classList.add('freePicker');$('stagePickerLabel').textContent='手动选择关卡 · 1—100';$('selectionHint').hidden=false;}
@@ -221,7 +222,7 @@ async function init(){
  let stageGroup=null;for(const stage of pack.stages){if(freeJourney&&(stage.number-1)%chapterSize===0){stageGroup=document.createElement('optgroup');stageGroup.label=stage.chapter;$('stages').append(stageGroup);}const option=document.createElement('option');option.value=stage.id;(freeJourney?stageGroup:$('stages')).append(option);}
  $('pace').disabled=false;$('notes').disabled=false;
  $('pace').value=state.feedback.pace;$('notes').value=state.feedback.notes;
- $('storageNotice').textContent=storageIssue||(resumed?'已恢复关卡进度，当前未完成的关卡将重新开始。':'');
+ $('storageNotice').textContent=storageIssue||(resumed?((pack.progressMigrationReason||'').startsWith('color-locks')?'已保留旧版进度与记录；色锁关可重新挑战，旧通关不代表已完成色锁挑战。':'已恢复关卡进度，当前未完成的关卡将重新开始。'):'');
  buildLibrary();loading=false;loadStage(state.currentIndex,'initial-load');requestAnimationFrame(frame);
 }
 init().catch(()=>{$('status').textContent='暂时无法载入旅程，请刷新页面重试。';});

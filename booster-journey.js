@@ -1,7 +1,7 @@
 /* Local journey unlocks and successful-use accounting; no inventory or IO. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.BoosterJourney=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const schedule={reverse:3,organize:5,capacity:7,magic:9};
+ const schedule={organize:3,reverse:5,capacity:7,magic:9};
  const lessons={reverse:{name:'反转',text:'交换瓶内上下沙层，打开新的排沙顺序。点击反转，再选亮起的混色瓶。'},organize:{name:'整理',text:'把同色沙粒归到一起，不减少沙量。点击整理，再选亮起的瓶子。'},capacity:{name:'扩容',text:'增加传送带容量，每次增加初始容量的 10%，本关最多五次。'},magic:{name:'魔法罐',text:'增加一个临时单色储沙罐，最多三个。自动接沙；按住魔法罐送回传送带，排空后可换颜色。'}};
  function enter(state,stage){
   if(!state.freeSelection&&stage.number>state.completed.length+1)throw Error('Stage unavailable');
