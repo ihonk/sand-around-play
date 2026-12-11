@@ -185,6 +185,34 @@ function styleBoosterJars(win){
  #boosters button[data-unlock]::after{content:attr(data-unlock);display:block;position:absolute;top:55px;left:50%;transform:translateX(-50%);padding:3px 5px;border-radius:6px;border:1px solid #bdafd877;background:#3b3158;color:#e2d4f1;font-size:9px;white-space:nowrap}
  #boosters button:focus-visible{outline:2px solid #fff1a5;outline-offset:0}
  `;doc.head.append(style);
+ styleMagicJars(win);
+}
+
+function styleMagicJars(win){
+ const doc=win.document,slots=doc.getElementById('magicSlots');
+ const decorate=button=>{
+  if(button.querySelector('.magicJarArt'))return;
+  // Keep the original percentage span and button: the engine owns their state/input.
+  const art=doc.querySelector('[data-tool=magic] .boosterArt').cloneNode(true);
+  art.setAttribute('class','magicJarArt');
+  art.innerHTML=art.innerHTML.replaceAll('booster-magic-','magic-slot-'+button.dataset.magic+'-');
+  art.querySelector('g[clip-path]').innerHTML='<rect class="magicSand" x="13" y="24" width="54" height="52" fill="var(--sand,#fffddd)"/><path d="m40 42 3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff7c9" opacity=".9"/>';
+  button.append(art);
+ };
+ for(const button of slots.children)decorate(button);
+ new win.MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1&&node.matches('.magicSlot'))decorate(node);}).observe(slots,{childList:true});
+ const style=doc.createElement('style');style.textContent=`
+ #magicSlots{top:69.8%;left:18%;width:64%;height:68px;gap:8px;align-items:flex-start;z-index:3}
+ #stage.hasMagic #boosters{top:82.5%}
+ #magicSlots .magicSlot{width:52px;min-width:44px;height:68px;padding:0;border:0;border-radius:14px;background:none;box-shadow:none;overflow:visible;flex:none;touch-action:none;transition:filter .15s}
+ #magicSlots .magicSlot::before{display:none}
+ .magicJarArt{display:block;width:48px;height:56px;margin:0 auto;pointer-events:none;filter:drop-shadow(0 3px 3px #170a3d66)}
+ .magicSand{transform-box:fill-box;transform:translateY(calc(100% - var(--fill,0%)));transition:transform .15s linear}
+ #magicSlots .magicSlot>span{position:absolute;bottom:0;left:0;width:100%;font-size:10px;line-height:12px;color:#f0e7ff;text-shadow:0 1px 2px #17102d}
+ #magicSlots .magicSlot:active{filter:brightness(1.18);background:radial-gradient(ellipse,#d9b8ff33,transparent 70%)}
+ #magicSlots .magicSlot:focus-visible{outline:2px solid #e0ceff;outline-offset:1px}
+ #magicSlots .magicSlot:disabled{opacity:.5}
+ `;doc.head.append(style);
 }
 
 function drawLevel(canvas,level){
