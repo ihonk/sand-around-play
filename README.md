@@ -1,5 +1,9 @@
 # Sand Around 公开试玩
 
+**[百幅物语 · 新100关](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=pictorial&v=pictorial-v2)**
+
+五章各20关、100个具象题材，支持任选1～100关及查看实际沙粒拼成的完整图案。新旅程独立保存进度，前十关解锁四种免费道具；旧百关和旧旅程保留。可导出`sand-pictorial-100-results.json`，记录不会自动上传。全部关卡通过当前引擎的独立无道具回放；五档难度仍为试玩目标，关内压力和真人难度待校准。
+
 **[百关沙色之旅 · 100关](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=hundred&v=free-select-v1)**
 
 百关可在画面上方直接手动选择任意关卡，也可未通关就前往下一关；跳关不补记通关，已保存的进度与记录保留。跳到高关按关号开放道具，返回低关保留已解锁道具。每10关一段，35普通/53中等/12超难目标；30关以后每隔5～6关一个超难，随后普通关缓冲。前十关保留四道具教学。100关独立通关回放及完整连续流程验证通过；难度和节奏仍待真人复核。百关独立保存进度，不覆盖旧旅程；导出`sand-sequence-100-results.json`，不会自动上传记录。

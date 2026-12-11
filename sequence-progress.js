@@ -30,7 +30,7 @@
  function start(state,stage,now,id,engineBuild,device){
   if(state.draft||!canOpen(state,stage.number-1))throw Error('Stage unavailable');
   state.currentIndex=stage.number-1;
-  state.draft={id,stageId:stage.id,stageNumber:stage.number,levelId:stage.level.id,sourceSlot:stage.sourceSlot,attemptIndex:state.records.filter(r=>r.stageId===stage.id).length+1,startedAt:now,engineBuild,device,selectionMode:state.freeSelection?'free':'sequential',activeSeconds:0,...(stage.targetDifficulty?{targetDifficulty:stage.targetDifficulty,chapter:stage.chapter,recovery:!!stage.recovery}:{}),boostersUsed:false,guidanceShown:true,extraHintsUsed:false};
+  state.draft={id,stageId:stage.id,stageNumber:stage.number,levelId:stage.level.id,sourceSlot:stage.sourceSlot,attemptIndex:state.records.filter(r=>r.stageId===stage.id).length+1,startedAt:now,engineBuild,device,selectionMode:state.freeSelection?'free':'sequential',activeSeconds:0,...(stage.targetDifficulty?{targetDifficulty:stage.targetDifficulty,chapter:stage.chapter,recovery:!!stage.recovery}:{}),...(stage.targetPressureCurve?{targetPressureCurve:stage.targetPressureCurve}:{}),boostersUsed:false,guidanceShown:true,extraHintsUsed:false};
   return state.draft;
  }
  function checkpoint(state,seconds){if(state.draft)state.draft.activeSeconds=Math.round(seconds*10)/10;}
