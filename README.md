@@ -26,7 +26,7 @@
 
 [普通游戏](https://ihonk.github.io/sand-around-play/) · [首轮校准 · 12关](https://ihonk.github.io/sand-around-play/calibration-review.html)
 
-当前游戏版本 `2026-12-11-band-spread-v17`，固定关闭粒间推挤。第二轮样例包 `m3-pressure-v1`，5个候选均取得当前规则下的独立通关回放证据，真人难度尚待确认。
+当前游戏版本 `2026-12-11-band-spread-v17`，固定关闭粒间推挤。第二轮样例包 `m3-pressure-v1` 保留；其既有证据来自历史引擎，不自动升级为v17证据，真人难度尚待确认。
 
 按住管罐排沙，松手接收顶部同色沙，所有管罐单色满罐即可通关。校准页隐藏自动演示和道具，记录只保存在本页内存；离开前请导出 `sand-human-pressure.json`，不会自动上传。
 
