@@ -1,5 +1,9 @@
 # Sand Around 公开试玩
 
+**[百关沙色之旅 · 100关](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=hundred&v=hundred-v1)**
+
+每10关一段，35普通/53中等/12超难目标；30关以后每隔5～6关一个超难，随后普通关缓冲。前十关保留四道具教学。100关独立通关回放及完整连续流程验证通过；难度和节奏仍待真人复核。百关独立保存进度，不覆盖旧旅程；导出`sand-sequence-100-results.json`，不会自动上传记录。
+
 **[道具之旅 · 新10关](https://ihonk.github.io/sand-around-play/sequence-play.html?pack=boosters&v=boosters-v16)**
 
 第3/5/7/9关依次解锁反转、整理、扩容、魔法罐；教学可跳过，道具免费，十关均保留无道具通路。魔法罐暂存一种颜色，按住送回传送带。新旅程独立保存进度，旧旅程与旧存档保留；导出`sand-sequence-boosters-results.json`包含实际道具使用，记录不会自动上传。程序验证通过，真人教学节奏与手机性能仍待复核。

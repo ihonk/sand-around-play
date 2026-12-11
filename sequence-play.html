@@ -14,13 +14,14 @@
 <label for="stages">关卡旅程</label><select id="stages" disabled></select>
 <p class="small">进度和记录只保存在本机浏览器。离开后，未完成的当前关从头开始；已通关的关卡会保留。</p><p class="small" id="storageNotice" role="status"></p>
 <details><summary>记下这趟旅程的感受（可选）</summary><label for="pace">整体节奏</label><select id="pace" disabled><option value="">尚未填写</option><option value="comfortable">节奏合适</option><option value="repetitive">有些重复</option><option value="intense">有些紧张</option><option value="flat">有些平淡</option></select><label for="notes">哪一段让你印象深刻？</label><textarea id="notes" maxlength="1200" disabled></textarea></details>
-<button id="download" disabled>导出这次旅程的记录</button><p id="records"></p><p class="small"><a href="sequence-play.html?pack=boosters">道具之旅 · 10关</a> · <a href="sequence-play.html?pack=interleave">交错织色 · 新3关</a> · <a href="sequence-play.html?pack=diverse">五幅新景 · 连续试玩</a> · <a href="sequence-play.html">原10关旅程</a></p><p class="small"><a href="calibration-review.html?pack=multicolor4">单独试玩山纹与潮汐四关</a></p>
+<button id="download" disabled>导出这次旅程的记录</button><p id="records"></p><p class="small"><a href="sequence-play.html?pack=hundred">百关之旅 · 每十关一段</a> · <a href="sequence-play.html?pack=boosters">道具之旅 · 10关</a> · <a href="sequence-play.html?pack=interleave">交错织色 · 新3关</a> · <a href="sequence-play.html?pack=diverse">五幅新景 · 连续试玩</a> · <a href="sequence-play.html">原10关旅程</a></p><p class="small"><a href="calibration-review.html?pack=multicolor4">单独试玩山纹与潮汐四关</a></p>
 </section></main>
-<script src="sequence-progress.js?v=boosters-v16"></script>
+<script src="sequence-progress.js?v=hundred-v1"></script>
 <script src="booster-journey.js?v=boosters-v16"></script>
 <script>
 'use strict';
-const boosters=new URLSearchParams(location.search).get('pack')==='boosters',B=BoosterJourney;
+const hundred=new URLSearchParams(location.search).get('pack')==='hundred';
+const boosters=hundred||new URLSearchParams(location.search).get('pack')==='boosters',B=BoosterJourney;
 let lessonTool=null;
 const interleave=new URLSearchParams(location.search).get('pack')==='interleave';
 const $=id=>document.getElementById(id),P=SequenceProgress,now=()=>new Date().toISOString(),uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
@@ -35,10 +36,10 @@ function save(){
 function refresh(){
  const stage=pack.stages[state.currentIndex],done=state.completed.includes(stage.id);
  $('count').textContent=`第 ${stage.number} / ${pack.stages.length} 关 · 已完成 ${state.completed.length} 关`;$('progress').value=state.completed.length;
- $('chapter').textContent=stage.chapter;$('stageTitle').textContent=stage.title;$('instruction').textContent=stage.instruction;
- $('stages').value=stage.id;for(const option of $('stages').options){const s=pack.stages.find(s=>s.id===option.value);option.disabled=!P.canOpen(state,s.number-1);option.textContent=`${String(s.number).padStart(2,'0')} · ${s.title}${state.completed.includes(s.id)?' ✓':''}`;}
+ $('chapter').textContent=stage.chapter+(hundred&&stage.targetDifficulty==='ultra'?' · 超难挑战':'');$('stageTitle').textContent=stage.title;$('instruction').textContent=stage.instruction;
+ $('stages').value=stage.id;for(const option of $('stages').options){const s=pack.stages.find(s=>s.id===option.value);option.disabled=!P.canOpen(state,s.number-1);option.textContent=`${String(s.number).padStart(2,'0')} · ${s.title}${hundred&&s.targetDifficulty==='ultra'?' · 超难':''}${state.completed.includes(s.id)?' ✓':''}`;}
  $('stages').disabled=loading;$('retry').disabled=loading;$('download').disabled=false;
- $('next').disabled=loading||!done||stage.number===pack.stages.length;$('next').textContent=stage.number===pack.stages.length&&done?`已完成全部 ${pack.stages.length} 关`:'下一关';
+ $('next').disabled=loading||!done||stage.number===pack.stages.length;$('next').textContent=stage.number===pack.stages.length&&done?`已完成全部 ${pack.stages.length} 关`:hundred&&stage.number%10===0?'进入下一段':'下一关';
  $('records').textContent=`已保存 ${state.records.length} 次尝试记录${state.draft?'，本次进行中':''}。`;
 }
 function updateAttemptInfo(){if(state?.draft)$('attemptInfo').textContent=`本关第 ${state.draft.attemptIndex} 次尝试 · 前台 ${Math.floor(activeSeconds)} 秒`;}
@@ -47,6 +48,7 @@ function finish(result,reason){
  $('status').dataset.kind=result;
  $('status').textContent=result==='won'?(state.completed.length===pack.stages.length?'所有图案，全部归位。旅程完成！可以导出记录，或回到喜欢的关卡。':'这一关已完成，准备好就继续下一幅图案。'):result==='failed'?'传送带没有可回收的出口了，换个排沙顺序再试试。':'本次尝试已结束。';
  $('attemptInfo').textContent=`第 ${record.attemptIndex} 次尝试 · 前台 ${record.activeSeconds} 秒`;
+ if(hundred&&result==='won'&&state.currentIndex<99&&(state.currentIndex+1)%10===0)$('status').textContent=`第 ${(state.currentIndex+1)/10} 段已完成。准备好就进入下一段。`;
  save();refresh();
 }
 function poll(){if(engine&&state.draft){const s=engine.snapshot();if(s.status==='won')finish('won','completed');else if(s.status==='lost')finish('failed','capacity-blocked');}}
@@ -98,11 +100,11 @@ $('next').addEventListener('click',()=>{if(state.completed.includes(pack.stages[
 $('stages').addEventListener('change',()=>loadStage(pack.stages.findIndex(s=>s.id===$('stages').value),'stage-selected'));
 for(const id of ['pace','notes'])$(id).addEventListener('input',()=>{state.feedback={pace:$('pace').value,notes:$('notes').value};save();});
 $('download').addEventListener('click',()=>{
- poll();save();const value=P.exportData(state,pack,now()),url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download=boosters?'sand-sequence-boosters-results.json':interleave?'sand-sequence-interleave-results.json':new URLSearchParams(location.search).get('pack')==='diverse'?'sand-sequence-5-results.json':'sand-sequence-10-results.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ poll();save();const value=P.exportData(state,pack,now()),url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download=hundred?'sand-sequence-100-results.json':boosters?'sand-sequence-boosters-results.json':interleave?'sand-sequence-interleave-results.json':new URLSearchParams(location.search).get('pack')==='diverse'?'sand-sequence-5-results.json':'sand-sequence-10-results.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 async function init(){
- const response=await fetch(boosters?'sequence-boosters-samples.json?v=boosters-v16':interleave?'sequence-interleave-samples.json?v=interleave-v1':new URLSearchParams(location.search).get('pack')==='diverse'?'sequence-5-samples.json?v=diverse-v1':'sequence-10-samples.json?v=touch-row-v15');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
- if(pack.format!=='sand-sequence-pack-v1'||pack.stages.length!==(interleave?3:new URLSearchParams(location.search).get('pack')==='diverse'?5:10))throw Error('Invalid pack');
+ const response=await fetch(hundred?'sequence-100-samples.json?v=hundred-v1':boosters?'sequence-boosters-samples.json?v=boosters-v16':interleave?'sequence-interleave-samples.json?v=interleave-v1':new URLSearchParams(location.search).get('pack')==='diverse'?'sequence-5-samples.json?v=diverse-v1':'sequence-10-samples.json?v=touch-row-v15');if(!response.ok)throw Error('Pack unavailable');pack=await response.json();
+ if(pack.format!=='sand-sequence-pack-v1'||pack.stages.length!==(hundred?100:interleave?3:new URLSearchParams(location.search).get('pack')==='diverse'?5:10))throw Error('Invalid pack');
  $('progress').max=pack.stages.length;$('progress').setAttribute('aria-label','已完成关卡');document.querySelector('h1').textContent=pack.title;
  key='sand-sequence:'+pack.id+':'+pack.revision;state=P.create(pack,now(),uid());let resumed=false;
  try{const raw=localStorage.getItem(key);if(raw){state=P.restore(JSON.parse(raw),pack,now());resumed=true;}
@@ -111,7 +113,7 @@ async function init(){
    if(prior){state=P.migrate(JSON.parse(prior),pack,now());resumed=true;break;}
   }}
  catch(e){persistent=false;storageIssue='旧进度暂时无法读取，已保留原数据；本次请导出记录。';}
- for(const stage of pack.stages){const option=document.createElement('option');option.value=stage.id;$('stages').append(option);}
+ let stageGroup=null;for(const stage of pack.stages){if(hundred&&(stage.number-1)%10===0){stageGroup=document.createElement('optgroup');stageGroup.label=stage.chapter;$('stages').append(stageGroup);}const option=document.createElement('option');option.value=stage.id;(hundred?stageGroup:$('stages')).append(option);}
  $('pace').disabled=false;$('notes').disabled=false;
  $('pace').value=state.feedback.pace;$('notes').value=state.feedback.notes;
  $('storageNotice').textContent=storageIssue||(resumed?'已恢复关卡进度，当前未完成的关卡将重新开始。':'');
